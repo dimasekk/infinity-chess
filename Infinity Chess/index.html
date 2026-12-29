@@ -1,0 +1,195 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#080b1b">
+    <title>Infinity Chess — Шахматы без границ</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <div class="background-glow glow-one"></div>
+    <div class="background-glow glow-two"></div>
+    <div class="stars"></div>
+
+    <header class="header">
+        <a href="#" class="brand">
+            <img src="logo.png" alt="Infinity Chess" class="logo">
+        </a>
+
+        <nav class="navigation">
+            <a href="#modes">Играть</a>
+            <a href="#features">Возможности</a>
+            <a href="#about">О проекте</a>
+        </nav>
+
+        <button class="profile-button" id="profileButton">
+            <span class="profile-icon">♙</span>
+            <span>Мой профиль</span>
+        </button>
+    </header>
+
+    <main>
+        <section class="hero">
+            <div class="hero-content">
+                <div class="eyebrow">
+                    <span class="status-dot"></span>
+                    НОВОЕ ИЗМЕРЕНИЕ ШАХМАТ
+                </div>
+
+                <h1>
+                    Шахматы<br>
+                    <span>без границ.</span>
+                </h1>
+
+                <p class="hero-description">
+                    Открой привычную игру с новой стороны.
+                    Сражайся с соперниками, испытывай свои
+                    способности и создавай собственные правила.
+                </p>
+
+                <div class="hero-actions">
+                    <button class="primary-button" onclick="scrollToModes()">
+                        Начать игру <span>→</span>
+                    </button>
+
+                    <button class="secondary-button" onclick="showAbout()">
+                        Узнать больше
+                    </button>
+                </div>
+
+                <div class="hero-caption">
+                    <span>∞</span>
+                    ТВОЯ ИГРА. ТВОИ ПРАВИЛА. ТВОЯ ВСЕЛЕННАЯ.
+                </div>
+            </div>
+
+            <div class="hero-decoration">
+                <div class="orbit orbit-one"></div>
+                <div class="orbit orbit-two"></div>
+                <div class="orbit orbit-three"></div>
+                <div class="center-symbol">∞</div>
+                <div class="floating-star star-one">✦</div>
+                <div class="floating-star star-two">✧</div>
+                <div class="floating-star star-three">✦</div>
+            </div>
+        </section>
+
+        <section class="modes-section" id="modes">
+            <div class="section-heading">
+                <div>
+                    <div class="section-label">ВЫБЕРИ СВОЙ ПУТЬ</div>
+                    <h2>Игровые режимы</h2>
+                </div>
+                <p>Три способа открыть для себя шахматы.</p>
+            </div>
+
+            <div class="mode-grid">
+
+                <article class="mode-card classic-card">
+                    <div class="card-top">
+                        <span class="mode-number">01 / CLASSIC</span>
+                        <span class="mode-symbol">♜</span>
+                    </div>
+
+                    <div class="card-content">
+                        <h3>Классические шахматы</h3>
+                        <p>
+                            Традиционные правила, честное
+                            противостояние и стратегия.
+                        </p>
+                        <button class="card-button" onclick="selectMode('classic')">
+                            Выбрать режим <span>→</span>
+                        </button>
+                    </div>
+                </article>
+
+                <article class="mode-card bot-card">
+                    <div class="card-top">
+                        <span class="mode-number">02 / AI BATTLE</span>
+                        <span class="mode-symbol">♞</span>
+                    </div>
+
+                    <div class="card-content">
+                        <h3>Игра с ботом</h3>
+                        <p>
+                            Испытай свои силы против
+                            компьютерного соперника.
+                        </p>
+                        <button class="card-button" onclick="selectMode('bot')">
+                            Выбрать режим <span>→</span>
+                        </button>
+                    </div>
+                </article>
+
+                <article class="mode-card custom-card">
+                    <div class="card-top">
+                        <span class="mode-number">03 / INFINITY</span>
+                        <span class="mode-symbol">∞</span>
+                    </div>
+
+                    <div class="card-content">
+                        <h3>Модифицированные шахматы</h3>
+                        <p>
+                            Новые фигуры, необычные способности
+                            и собственные правила.
+                        </p>
+                        <button class="card-button" onclick="selectMode('custom')">
+                            Выбрать режим <span>→</span>
+                        </button>
+                    </div>
+                </article>
+
+            </div>
+        </section>
+
+        <section class="features-section" id="features">
+            <div class="section-label">БОЛЬШЕ, ЧЕМ ПРОСТО ШАХМАТЫ</div>
+            <h2>Твоя стратегия. Твоя вселенная.</h2>
+
+            <div class="features-grid">
+                <div class="feature">
+                    <span>♟</span>
+                    <h3>Новые фигуры</h3>
+                    <p>Создавай собственные шахматные фигуры.</p>
+                </div>
+
+                <div class="feature">
+                    <span>✧</span>
+                    <h3>Свои правила</h3>
+                    <p>Меняй механику и условия игры.</p>
+                </div>
+
+                <div class="feature">
+                    <span>⌘</span>
+                    <h3>Сражения</h3>
+                    <p>Играй с друзьями и компьютерными соперниками.</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="about-section" id="about">
+            <div class="about-symbol">∞</div>
+            <div>
+                <div class="section-label">INFINITY CHESS</div>
+                <h2>Шахматы без границ</h2>
+                <p>
+                    Здесь заканчиваются привычные правила
+                    и начинается бесконечность возможностей.
+                </p>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <div class="footer-brand">INFINITY CHESS <span>∞</span></div>
+        <p>© 2026 Infinity Chess. Шахматы без границ.</p>
+    </footer>
+
+    <div class="toast" id="toast"></div>
+
+    <script src="script.js"></script>
+</body>
+</html>
