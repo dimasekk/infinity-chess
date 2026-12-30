@@ -6,7 +6,6 @@
 // ==========================================
 
 const game = new Chess();
-
 const $ = id => document.getElementById(id);
 
 const boardElement = $("chessBoard");
@@ -49,6 +48,7 @@ let pendingPromotion = null;
 let chosenColor = "w";
 let boardFlipped = false;
 let gameMode = "local";
+let selectedMode = "local";
 
 let initialTime = 600;
 let whiteTime = 600;
@@ -135,7 +135,6 @@ const pieceShapes = {
     `
 };
 
-// ВАЖНО: счётчик никогда не сбрасывается при перерисовке доски.
 let pieceId = 0;
 
 function createPieceSVG(color, type) {
@@ -208,9 +207,17 @@ function updateAvatars() {
 // ИМЕНА ИГРОКОВ
 // ==========================================
 
+function cleanNickname(value) {
+    if (typeof value !== "string") return "Игрок";
+
+    const nickname = value.trim().slice(0, 20);
+
+    return nickname.length >= 3 ? nickname : "Игрок";
+}
+
 function updateOnlinePlayerNames(hostColor, hostName, guestName) {
-    hostNickname = hostName || "Игрок";
-    guestNickname = guestName || "";
+    hostNickname = cleanNickname(hostName);
+    guestNickname = guestName ? cleanNickname(guestName) : "";
 
     if (hostColor === "w") {
         whitePlayerName.textContent = hostNickname;
@@ -503,8 +510,6 @@ function updateGameInfo() {
 // ВЫБОР ЦВЕТА И НАСТРОЕК
 // ==========================================
 
-let selectedMode = "local";
-
 document.querySelectorAll("[data-mode]").forEach(button => {
     button.addEventListener("click", () => {
         selectedMode = button.dataset.mode;
@@ -751,11 +756,7 @@ async function loadPlayerProfile() {
 
     const profile = snapshot.data();
 
-    currentNickname =
-        typeof profile.nickname === "string" &&
-        profile.nickname.trim().length >= 3
-            ? profile.nickname.trim().slice(0, 20)
-            : "Игрок";
+    currentNickname = cleanNickname(profile.nickname);
 
     console.log("Профиль загружен. Ник:", currentNickname);
 }
@@ -963,7 +964,7 @@ async function joinOnlineRoom() {
         gameMode = "online";
         boardFlipped = onlineColor === "b";
 
-        hostNickname = data.hostName || "Игрок";
+        hostNickname = cleanNickname(data.hostName);
         guestNickname = currentNickname;
 
         game.load(data.fen);
@@ -1139,7 +1140,14 @@ function leaveOnlineRoom() {
     onlineRoomId = null;
     onlineColor = null;
     onlineBusy = false;
+
+    hostNickname = "";
+    guestNickname = "";
 }
+
+// ==========================================
+// ЗАПУСК
+// ==========================================
 
 initializeFirebase();
 updateAvatars();
