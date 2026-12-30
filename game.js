@@ -1,106 +1,255 @@
 
+"use strict";
+
+// ==========================================
+// INFINITY CHESS — GAME ENGINE
+// ==========================================
+
 const game = new Chess();
 
-const boardElement = document.getElementById("chessBoard");
-const statusElement = document.getElementById("gameStatus");
-const descriptionElement = document.getElementById("statusDescription");
-const movesList = document.getElementById("movesList");
-const moveCount = document.getElementById("moveCount");
+const $ = id => document.getElementById(id);
 
-const undoButton = document.getElementById("undoButton");
-const newGameButton = document.getElementById("newGameButton");
+const boardElement = $("chessBoard");
+const statusElement = $("gameStatus");
+const descriptionElement = $("statusDescription");
 
-const whiteIndicator = document.getElementById("whiteIndicator");
-const blackIndicator = document.getElementById("blackIndicator");
+const whiteIndicator = $("whiteIndicator");
+const blackIndicator = $("blackIndicator");
+const whitePlayer = $("whitePlayer");
+const blackPlayer = $("blackPlayer");
 
-const whitePlayer = document.getElementById("whitePlayer");
-const blackPlayer = document.getElementById("blackPlayer");
+const whiteClock = $("whiteClock");
+const blackClock = $("blackClock");
 
-const promotionOverlay = document.getElementById("promotionOverlay");
+const whiteAvatar = $("whiteAvatar");
+const blackAvatar = $("blackAvatar");
+
+const whitePlayerName = $("whitePlayerName");
+const blackPlayerName = $("blackPlayerName");
+
+const setupOverlay = $("setupOverlay");
+const promotionOverlay = $("promotionOverlay");
+const resultOverlay = $("resultOverlay");
+
+const setupError = $("setupError");
+const resultTitle = $("resultTitle");
+const resultDescription = $("resultDescription");
+
+const roomCodeInput = $("roomCodeInput");
+const roomInfo = $("roomInfo");
+const connectionLabel = $("connectionLabel");
+
+const files = ["a", "b", "c", "d", "e", "f", "g", "h"];
 
 let selectedSquare = null;
 let possibleMoves = [];
 let lastMove = null;
 let pendingPromotion = null;
 
-const files = ["a", "b", "c", "d", "e", "f", "g", "h"];
+let chosenColor = "w";
+let boardFlipped = false;
+let gameMode = "local";
+
+let initialTime = 600;
+let whiteTime = 600;
+let blackTime = 600;
+let clockRunning = false;
+let clockInterval = null;
+let lastClockUpdate = 0;
+let gameFinished = false;
+
+let onlineRoomId = null;
+let onlineRoomRef = null;
+let onlineUnsubscribe = null;
+let onlineUser = null;
+let onlineColor = null;
+let onlineBusy = false;
+let applyingRemoteMove = false;
 
 const pieceShapes = {
-    k: `<path d="M46 9h8v9h9v8h-9v8h-8v-8h-9v-8h9z"/>
-        <path d="M35 39h30l7 12-5 8H33l-5-8z"/>
+    k: `
+        <path d="M46 7h8v9h9v8h-9v9h-8v-9h-9v-8h9z"/>
+        <path d="M35 38h30l8 13-7 10H34l-7-10z"/>
         <path d="M31 62h38l7 19H24z"/>
-        <path d="M19 84h62v8H19z"/>`,
+        <path d="M18 84h64v9H18z"/>
+        <path d="M39 44h22" fill="none" stroke="#fff" stroke-width="2"/>
+    `,
 
-    q: `<path d="M24 28l12 15 14-27 14 27 12-15-5 34H29z"/>
-        <circle cx="24" cy="24" r="6"/>
-        <circle cx="76" cy="24" r="6"/>
-        <circle cx="50" cy="12" r="6"/>
+    q: `
+        <path d="M22 29l13 13 15-27 15 27 13-13-6 34H28z"/>
+        <circle cx="22" cy="24" r="6"/>
+        <circle cx="50" cy="11" r="6"/>
+        <circle cx="78" cy="24" r="6"/>
         <path d="M29 65h42l7 17H22z"/>
-        <path d="M17 85h66v8H17z"/>`,
+        <path d="M17 85h66v8H17z"/>
+    `,
 
-    r: `<path d="M24 15h13v13h9V15h9v13h9V15h13v23H24z"/>
-        <path d="M30 43h40l-4 35H34z"/>
-        <path d="M22 82h56v11H22z"/>`,
+    r: `
+        <path d="M22 14h14v14h9V14h10v14h9V14h14v25H22z"/>
+        <path d="M29 43h42l-5 36H34z"/>
+        <path d="M22 82h56v11H22z"/>
+        <path d="M37 48v25M50 48v25M63 48v25"
+            fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2"/>
+    `,
 
-    b: `<path d="M50 10c-13 12-17 23-10 34l-8 12h36l-8-12c7-11 3-22-10-34z"/>
-        <path d="M39 31l22 22"/>
+    b: `
+        <path d="M50 9c-13 12-18 24-10 35l-9 12h38l-9-12c8-11 3-23-10-35z"/>
+        <path d="M40 23l20 27" fill="none" stroke="#fff" stroke-width="3"/>
         <path d="M31 61h38l7 19H24z"/>
-        <path d="M19 84h62v9H19z"/>`,
+        <path d="M19 84h62v9H19z"/>
+    `,
 
-    n: `<path d="M25 79c3-13 5-23 13-34l-8-15 17-20 8 15 15 7-5 17 10 30z"/>
-        <path d="M43 29l13 8-11 4"/>
-        <circle cx="55" cy="28" r="3" fill="currentColor"/>
-        <path d="M22 82h58v11H22z"/>`,
+    // Классический узнаваемый силуэт коня:
+    // голова, уши, морда, шея и грива.
+    n: `
+        <path d="
+            M25 82
+            L27 69
+            L32 57
+            L29 46
+            L22 36
+            L29 26
+            L39 17
+            L47 9
+            L53 20
+            L65 23
+            L78 35
+            L75 45
+            L67 51
+            L71 62
+            L79 82
+            Z"/>
 
-    p: `<circle cx="50" cy="27" r="15"/>
+        <path d="
+            M39 17
+            L37 5
+            L49 14
+            L53 20
+            Z"/>
+
+        <path d="
+            M53 20
+            L58 7
+            L64 25
+            Z"/>
+
+        <path d="
+            M65 29
+            Q73 30 78 35
+            L75 45
+            L64 44
+            L57 38
+            Z"/>
+
+        <path d="
+            M30 47
+            Q42 37 54 42
+            L65 51
+            L56 61
+            L43 58
+            L36 73
+            L29 68
+            Z"/>
+
+        <path d="M67 36l8 2-4 4z" fill="#171323"/>
+
+        <circle cx="62" cy="31" r="3" fill="#fff"/>
+
+        <path d="
+            M34 53
+            L43 47
+            L48 55
+            L42 66
+            L35 76
+            Z"
+            fill="none"
+            stroke="#fff"
+            stroke-opacity=".45"
+            stroke-width="2"/>
+
+        <path d="M25 83h55v10H25z"/>
+    `,
+
+    p: `
+        <circle cx="50" cy="27" r="15"/>
         <path d="M39 44h22l8 29H31z"/>
         <path d="M25 76h50v9H25z"/>
-        <path d="M19 87h62v7H19z"/>`
+        <path d="M19 87h62v7H19z"/>
+    `
 };
+
+let pieceId = 0;
 
 function createPieceSVG(color, type) {
     const isWhite = color === "w";
-    const gradientId = isWhite ? "silverPiece" : "darkPiece";
-    const glowId = isWhite ? "whiteGlow" : "purpleGlow";
+    const id = "piece-" + (++pieceId);
+
+    const gradient = id + "-gradient";
+    const glow = id + "-glow";
 
     return `
         <svg class="piece-svg ${isWhite ? "piece-white" : "piece-black"}"
              viewBox="0 0 100 100"
              aria-hidden="true"
              focusable="false">
+
             <defs>
-                <linearGradient id="${gradientId}" x1="0" y1="0" x2="1" y2="1">
-                    ${isWhite
-                        ? `<stop offset="0%" stop-color="#ffffff"/>
-                           <stop offset="45%" stop-color="#a9c5e8"/>
-                           <stop offset="100%" stop-color="#657ba9"/>`
-                        : `<stop offset="0%" stop-color="#77718e"/>
-                           <stop offset="45%" stop-color="#29253c"/>
-                           <stop offset="100%" stop-color="#100e1d"/>`
-                    }
+                <linearGradient id="${gradient}"
+                    x1="0%" y1="0%" x2="100%" y2="100%">
+
+                    ${isWhite ? `
+                        <stop offset="0%" stop-color="#ffffff"/>
+                        <stop offset="35%" stop-color="#e4edff"/>
+                        <stop offset="70%" stop-color="#9bb9e7"/>
+                        <stop offset="100%" stop-color="#526d9e"/>
+                    ` : `
+                        <stop offset="0%" stop-color="#c5b5ed"/>
+                        <stop offset="35%" stop-color="#74618f"/>
+                        <stop offset="70%" stop-color="#352943"/>
+                        <stop offset="100%" stop-color="#151020"/>
+                    `}
+
                 </linearGradient>
-                <filter id="${glowId}" x="-60%" y="-60%" width="220%" height="220%">
-                    <feGaussianBlur stdDeviation="3" result="blur"/>
+
+                <filter id="${glow}"
+                    x="-60%" y="-60%" width="220%" height="220%">
+
+                    <feGaussianBlur stdDeviation="2.5" result="blur"/>
+
                     <feMerge>
                         <feMergeNode in="blur"/>
                         <feMergeNode in="SourceGraphic"/>
                     </feMerge>
+
                 </filter>
             </defs>
-            <g fill="url(#${gradientId})"
-               stroke="${isWhite ? "#e1eaff" : "#a78bfa"}"
-               stroke-width="2"
+
+            <g fill="url(#${gradient})"
+               stroke="${isWhite ? "#eaf2ff" : "#c0a1ff"}"
+               stroke-width="2.4"
                stroke-linejoin="round"
-               filter="url(#${glowId})">
+               stroke-linecap="round"
+               filter="url(#${glow})">
+
                 ${pieceShapes[type]}
+
             </g>
-            <path d="M30 80h40"
-                  stroke="${isWhite ? "#ffffff" : "#c5a9ff"}"
-                  stroke-width="2"
-                  opacity=".8"/>
         </svg>
     `;
 }
+
+// ==========================================
+// АВАТАРЫ
+// ==========================================
+
+function updateAvatars() {
+    whiteAvatar.innerHTML = createPieceSVG("w", "k");
+    blackAvatar.innerHTML = createPieceSVG("b", "k");
+}
+
+// ==========================================
+// ДОСКА
+// ==========================================
 
 function getSquare(row, col) {
     return files[col] + (8 - row);
@@ -108,11 +257,18 @@ function getSquare(row, col) {
 
 function renderBoard() {
     boardElement.innerHTML = "";
+    pieceId = 0;
 
     const position = game.board();
+    const inCheck = game.in_check();
+    const checkedColor = game.turn();
 
-    for (let row = 0; row < 8; row++) {
-        for (let col = 0; col < 8; col++) {
+    for (let visualRow = 0; visualRow < 8; visualRow++) {
+        for (let visualCol = 0; visualCol < 8; visualCol++) {
+
+            const row = boardFlipped ? 7 - visualRow : visualRow;
+            const col = boardFlipped ? 7 - visualCol : visualCol;
+
             const squareName = getSquare(row, col);
             const piece = position[row][col];
 
@@ -149,21 +305,32 @@ function renderBoard() {
             if (piece) {
                 const pieceElement = document.createElement("span");
                 pieceElement.className = "piece";
+
                 pieceElement.innerHTML = createPieceSVG(
                     piece.color,
                     piece.type
                 );
+
                 square.appendChild(pieceElement);
+
+                // Красная подсветка короля при шахе и мате.
+                if (
+                    piece.type === "k" &&
+                    piece.color === checkedColor &&
+                    inCheck
+                ) {
+                    square.classList.add("king-in-check");
+                }
             }
 
-            if (col === 0) {
+            if (visualCol === 0) {
                 const rank = document.createElement("span");
                 rank.className = "coordinate rank";
                 rank.textContent = 8 - row;
                 square.appendChild(rank);
             }
 
-            if (row === 7) {
+            if (visualRow === 7) {
                 const file = document.createElement("span");
                 file.className = "coordinate file";
                 file.textContent = files[col];
@@ -181,8 +348,16 @@ function renderBoard() {
     updatePlayers();
 }
 
+// ==========================================
+// ВЫБОР И ХОДЫ
+// ==========================================
+
 function handleSquareClick(squareName) {
-    if (game.game_over() || pendingPromotion) return;
+    if (game.game_over() || pendingPromotion || gameFinished) return;
+
+    if (gameMode === "online" && game.turn() !== onlineColor) {
+        return;
+    }
 
     const piece = game.get(squareName);
 
@@ -237,7 +412,11 @@ function selectPiece(squareName) {
     renderBoard();
 }
 
-function makeMove(from, to, promotion = "q") {
+async function makeMove(from, to, promotion = "q") {
+    if (gameFinished || onlineBusy) return;
+
+    if (gameMode === "online" && game.turn() !== onlineColor) return;
+
     try {
         const move = game.move({
             from,
@@ -261,6 +440,14 @@ function makeMove(from, to, promotion = "q") {
         renderBoard();
         updateGameInfo();
 
+        if (gameMode === "online") {
+            await publishOnlineMove();
+        }
+
+        if (!game.game_over()) {
+            startClockIfNeeded();
+        }
+
     } catch (error) {
         console.error("Ошибка хода:", error);
     }
@@ -278,6 +465,10 @@ document.querySelectorAll(".promotion-options button").forEach(button => {
     });
 });
 
+// ==========================================
+// ИГРОКИ И СТАТУС
+// ==========================================
+
 function updatePlayers() {
     const whiteTurn = game.turn() === "w";
 
@@ -286,59 +477,32 @@ function updatePlayers() {
 
     whitePlayer.classList.toggle("active-player", whiteTurn);
     blackPlayer.classList.toggle("active-player", !whiteTurn);
+
+    whiteClock.classList.toggle("active-clock", whiteTurn);
+    blackClock.classList.toggle("active-clock", !whiteTurn);
 }
 
 function updateGameInfo() {
-    const history = game.history();
-    const count = history.length;
-
-    moveCount.textContent = count + " ходов";
-
-    if (count === 0) {
-        movesList.innerHTML = `
-            <div class="empty-moves">
-                Здесь появятся ходы игроков.
-            </div>
-        `;
-    } else {
-        const rows = [];
-
-        for (let i = 0; i < count; i += 2) {
-            rows.push({
-                number: Math.floor(i / 2) + 1,
-                white: history[i] || "",
-                black: history[i + 1] || ""
-            });
-        }
-
-        movesList.innerHTML = rows.map(row => `
-            <div class="move-row">
-                <span class="move-number">${row.number}.</span>
-                <span class="move-white">${row.white}</span>
-                <span class="move-black">${row.black}</span>
-            </div>
-        `).join("");
-    }
-
-    undoButton.disabled = count === 0;
-
     if (game.in_checkmate()) {
         const winner = game.turn() === "w" ? "Чёрные" : "Белые";
 
         statusElement.textContent = "Мат!";
         descriptionElement.textContent = winner + " победили!";
+        finishGame(winner + " победили", "Партия завершилась матом.");
         return;
     }
 
     if (game.in_stalemate()) {
         statusElement.textContent = "Пат!";
         descriptionElement.textContent = "Партия завершилась вничью.";
+        finishGame("Ничья", "Партия завершилась патом.");
         return;
     }
 
     if (game.in_draw()) {
         statusElement.textContent = "Ничья!";
         descriptionElement.textContent = "Партия завершилась вничью.";
+        finishGame("Ничья", "Партия завершилась по правилам шахмат.");
         return;
     }
 
@@ -347,7 +511,7 @@ function updateGameInfo() {
             game.turn() === "w" ? "Шах белым!" : "Шах чёрным!";
 
         descriptionElement.textContent =
-            "Нужно защитить своего короля.";
+            "Король под шахом. Нужно защититься.";
 
         return;
     }
@@ -356,51 +520,544 @@ function updateGameInfo() {
         game.turn() === "w" ? "Ход белых" : "Ход чёрных";
 
     descriptionElement.textContent =
-        game.turn() === "w"
-            ? "Сейчас ходит Игрок 1."
-            : "Сейчас ходит Игрок 2.";
+        gameMode === "online"
+            ? "Онлайн-партия."
+            : "Игроки ходят по очереди.";
 }
 
-undoButton.addEventListener("click", () => {
-    const move = game.undo();
+// ==========================================
+// ВЫБОР ЦВЕТА И НАСТРОЕК
+// ==========================================
 
-    if (!move) return;
+let selectedMode = "local";
 
-    selectedSquare = null;
-    possibleMoves = [];
+document.querySelectorAll("[data-mode]").forEach(button => {
+    button.addEventListener("click", () => {
+        selectedMode = button.dataset.mode;
 
-    const history = game.history({ verbose: true });
-    const previous = history[history.length - 1];
-
-    lastMove = previous
-        ? { from: previous.from, to: previous.to }
-        : null;
-
-    renderBoard();
-    updateGameInfo();
+        document.querySelectorAll("[data-mode]").forEach(item => {
+            item.classList.toggle("selected", item === button);
+        });
+    });
 });
 
-newGameButton.addEventListener("click", () => {
-    const confirmed = confirm(
-        "Начать новую партию? Текущие ходы будут удалены."
-    );
+document.querySelectorAll("[data-color]").forEach(button => {
+    button.addEventListener("click", () => {
+        chosenColor = button.dataset.color;
 
-    if (!confirmed) return;
+        document.querySelectorAll("[data-color]").forEach(item => {
+            item.classList.toggle("selected", item === button);
+        });
+    });
+});
+
+document.querySelectorAll("[data-time]").forEach(button => {
+    button.addEventListener("click", () => {
+        initialTime = Number(button.dataset.time);
+
+        document.querySelectorAll("[data-time]").forEach(item => {
+            item.classList.toggle("selected", item === button);
+        });
+    });
+});
+
+function resetClocks() {
+    stopClock();
+
+    whiteTime = initialTime;
+    blackTime = initialTime;
+
+    clockRunning = false;
+    lastClockUpdate = 0;
+
+    updateClockDisplay();
+}
+
+function startLocalGame() {
+    leaveOnlineRoom();
 
     game.reset();
+
+    gameMode = "local";
+    boardFlipped = chosenColor === "b";
 
     selectedSquare = null;
     possibleMoves = [];
     lastMove = null;
     pendingPromotion = null;
+    gameFinished = false;
 
-    promotionOverlay.classList.remove("visible");
+    onlineColor = null;
+
+    resetClocks();
+
+    whitePlayerName.textContent =
+        chosenColor === "w" ? "Игрок 1" : "Игрок 2";
+
+    blackPlayerName.textContent =
+        chosenColor === "b" ? "Игрок 1" : "Игрок 2";
+
+    connectionLabel.innerHTML = "<span></span> ЛОКАЛЬНАЯ ИГРА";
+
+    setupOverlay.classList.remove("visible");
+    resultOverlay.classList.remove("visible");
 
     renderBoard();
     updateGameInfo();
+}
+
+$("startGameButton").addEventListener("click", async () => {
+    setupError.textContent = "";
+
+    if (selectedMode === "online") {
+        await createOnlineRoom();
+        return;
+    }
+
+    startLocalGame();
 });
+
+$("newGameButton").addEventListener("click", () => {
+    setupOverlay.classList.add("visible");
+});
+
+$("resultNewGameButton").addEventListener("click", () => {
+    resultOverlay.classList.remove("visible");
+    setupOverlay.classList.add("visible");
+});
+
+$("resultCloseButton").addEventListener("click", () => {
+    resultOverlay.classList.remove("visible");
+});
+
+$("flipBoardButton").addEventListener("click", () => {
+    boardFlipped = !boardFlipped;
+    renderBoard();
+});
+
+// ==========================================
+// ТАЙМЕР
+// ==========================================
+
+function formatTime(seconds) {
+    if (initialTime === 0) return "∞";
+
+    const safe = Math.max(0, Math.ceil(seconds));
+    const minutes = Math.floor(safe / 60);
+    const secs = safe % 60;
+
+    return String(minutes).padStart(2, "0") + ":" +
+        String(secs).padStart(2, "0");
+}
+
+function updateClockDisplay() {
+    whiteClock.textContent = formatTime(whiteTime);
+    blackClock.textContent = formatTime(blackTime);
+
+    whiteClock.classList.toggle("low-time", whiteTime <= 30 && initialTime > 0);
+    blackClock.classList.toggle("low-time", blackTime <= 30 && initialTime > 0);
+}
+
+function stopClock() {
+    if (clockInterval) {
+        clearInterval(clockInterval);
+        clockInterval = null;
+    }
+
+    clockRunning = false;
+}
+
+function startClockIfNeeded() {
+    if (initialTime === 0 || gameFinished || clockRunning) return;
+
+    clockRunning = true;
+    lastClockUpdate = Date.now();
+
+    clockInterval = setInterval(() => {
+        if (gameFinished) {
+            stopClock();
+            return;
+        }
+
+        const now = Date.now();
+        const elapsed = (now - lastClockUpdate) / 1000;
+
+        lastClockUpdate = now;
+
+        if (game.turn() === "w") {
+            whiteTime -= elapsed;
+        } else {
+            blackTime -= elapsed;
+        }
+
+        if (whiteTime <= 0) {
+            whiteTime = 0;
+            updateClockDisplay();
+            finishGame("Чёрные победили", "У белых закончилось время.");
+            return;
+        }
+
+        if (blackTime <= 0) {
+            blackTime = 0;
+            updateClockDisplay();
+            finishGame("Белые победили", "У чёрных закончилось время.");
+            return;
+        }
+
+        updateClockDisplay();
+    }, 200);
+}
+
+// ==========================================
+// ЗАВЕРШЕНИЕ ПАРТИИ
+// ==========================================
+
+function finishGame(title, description) {
+    if (gameFinished) return;
+
+    gameFinished = true;
+    stopClock();
+
+    resultTitle.textContent = title;
+    resultDescription.textContent = description;
+
+    resultOverlay.classList.add("visible");
+
+    if (gameMode === "online" && onlineRoomRef) {
+        onlineRoomRef.update({
+            status: "finished",
+            result: title,
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        }).catch(console.error);
+    }
+}
+
+// ==========================================
+// FIREBASE — ОНЛАЙН-ИГРА
+// ==========================================
+
+const firebaseConfig = {
+    apiKey: "AIzaSyCWShJijh4xvTJLi40slPrq4uyKiqLK6wo",
+    authDomain: "infinity-chess-fea22.firebaseapp.com",
+    projectId: "infinity-chess-fea22",
+    storageBucket: "infinity-chess-fea22.firebasestorage.app",
+    messagingSenderId: "276047515070",
+    appId: "1:276047515070:web:5971adf476d1d556e9fdef"
+};
+
+let db = null;
+let firebaseReady = false;
+
+function initializeFirebase() {
+    if (!window.firebase) {
+        console.warn("Firebase SDK не загружен.");
+        return;
+    }
+
+    try {
+        if (!firebase.apps.length) {
+            firebase.initializeApp(firebaseConfig);
+        }
+
+        db = firebase.firestore();
+
+        firebase.auth().signInAnonymously()
+            .then(credential => {
+                onlineUser = credential.user;
+                firebaseReady = true;
+                console.log("Firebase подключён:", onlineUser.uid);
+            })
+            .catch(error => {
+                console.error("Ошибка авторизации Firebase:", error);
+            });
+
+    } catch (error) {
+        console.error("Ошибка Firebase:", error);
+    }
+}
+
+function generateRoomCode() {
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let code = "";
+
+    for (let i = 0; i < 6; i++) {
+        code += chars[Math.floor(Math.random() * chars.length)];
+    }
+
+    return code;
+}
+
+async function createOnlineRoom() {
+    if (!firebaseReady || !db || !onlineUser) {
+        setupError.textContent =
+            "Firebase ещё подключается. Подожди немного и попробуй снова.";
+        return;
+    }
+
+    try {
+        const code = generateRoomCode();
+
+        onlineColor = chosenColor;
+        gameMode = "online";
+        boardFlipped = onlineColor === "b";
+
+        game.reset();
+
+        selectedSquare = null;
+        possibleMoves = [];
+        lastMove = null;
+        gameFinished = false;
+
+        resetClocks();
+
+        const roomData = {
+            code,
+            status: "waiting",
+            host: onlineUser.uid,
+            guest: null,
+            hostColor: onlineColor,
+            fen: game.fen(),
+            moves: [],
+            initialTime,
+            whiteTime,
+            blackTime,
+            turn: "w",
+            result: null,
+            createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        };
+
+        onlineRoomRef = db.collection("games").doc(code);
+
+        await onlineRoomRef.set(roomData);
+
+        onlineRoomId = code;
+
+        listenToOnlineRoom();
+
+        setupOverlay.classList.remove("visible");
+
+        roomInfo.textContent = "Код комнаты: " + code;
+        roomCodeInput.value = code;
+
+        connectionLabel.innerHTML = "<span></span> ОЖИДАНИЕ ИГРОКА";
+
+        statusElement.textContent = "Комната создана";
+        descriptionElement.textContent =
+            "Отправь другу код комнаты: " + code;
+
+        renderBoard();
+        updateGameInfo();
+
+    } catch (error) {
+        console.error(error);
+        setupError.textContent =
+            "Не удалось создать комнату. Проверь правила Firestore.";
+    }
+}
+
+async function joinOnlineRoom() {
+    if (!firebaseReady || !db || !onlineUser) {
+        roomInfo.textContent = "Firebase ещё подключается.";
+        return;
+    }
+
+    const code = roomCodeInput.value.trim().toUpperCase();
+
+    if (!/^[A-Z0-9]{6}$/.test(code)) {
+        roomInfo.textContent = "Введи корректный код из 6 символов.";
+        return;
+    }
+
+    try {
+        const ref = db.collection("games").doc(code);
+        const snapshot = await ref.get();
+
+        if (!snapshot.exists) {
+            roomInfo.textContent = "Комната не найдена.";
+            return;
+        }
+
+        const data = snapshot.data();
+
+        if (data.status !== "waiting" || data.guest) {
+            roomInfo.textContent = "Комната уже занята или завершена.";
+            return;
+        }
+
+        if (data.host === onlineUser.uid) {
+            roomInfo.textContent = "Нельзя подключиться к своей комнате.";
+            return;
+        }
+
+        await ref.update({
+            guest: onlineUser.uid,
+            status: "playing",
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+
+        onlineRoomRef = ref;
+        onlineRoomId = code;
+
+        onlineColor = data.hostColor === "w" ? "b" : "w";
+        chosenColor = onlineColor;
+        gameMode = "online";
+        boardFlipped = onlineColor === "b";
+
+        game.load(data.fen);
+
+        initialTime = data.initialTime;
+        whiteTime = data.whiteTime;
+        blackTime = data.blackTime;
+
+        selectedSquare = null;
+        possibleMoves = [];
+        lastMove = null;
+        gameFinished = false;
+
+        setupOverlay.classList.remove("visible");
+
+        roomInfo.textContent = "Ты подключился к комнате " + code;
+        connectionLabel.innerHTML = "<span></span> ОНЛАЙН";
+
+        listenToOnlineRoom();
+
+        renderBoard();
+        updateGameInfo();
+        updateClockDisplay();
+
+        startClockIfNeeded();
+
+    } catch (error) {
+        console.error(error);
+        roomInfo.textContent =
+            "Не удалось подключиться. Проверь правила Firestore.";
+    }
+}
+
+$("createRoomButton").addEventListener("click", async () => {
+    selectedMode = "online";
+    setupError.textContent = "";
+    setupOverlay.classList.add("visible");
+});
+
+$("joinRoomButton").addEventListener("click", joinOnlineRoom);
+
+function listenToOnlineRoom() {
+    if (onlineUnsubscribe) {
+        onlineUnsubscribe();
+    }
+
+    if (!onlineRoomRef) return;
+
+    onlineUnsubscribe = onlineRoomRef.onSnapshot(snapshot => {
+        if (!snapshot.exists) return;
+
+        const data = snapshot.data();
+
+        if (data.status === "waiting") {
+            connectionLabel.innerHTML = "<span></span> ОЖИДАНИЕ ИГРОКА";
+            statusElement.textContent = "Ожидание соперника";
+            descriptionElement.textContent =
+                "Отправь код комнаты другу: " + onlineRoomId;
+            return;
+        }
+
+        if (data.status === "playing") {
+            connectionLabel.innerHTML = "<span></span> ОНЛАЙН";
+        }
+
+        if (data.fen && data.fen !== game.fen()) {
+            applyingRemoteMove = true;
+
+            game.load(data.fen);
+
+            selectedSquare = null;
+            possibleMoves = [];
+            pendingPromotion = null;
+
+            lastMove = data.moves && data.moves.length
+                ? data.moves[data.moves.length - 1]
+                : null;
+
+            if (typeof data.whiteTime === "number") {
+                whiteTime = data.whiteTime;
+            }
+
+            if (typeof data.blackTime === "number") {
+                blackTime = data.blackTime;
+            }
+
+            renderBoard();
+            updateGameInfo();
+            updateClockDisplay();
+
+            applyingRemoteMove = false;
+        }
+
+        if (data.status === "finished" && !gameFinished) {
+            gameFinished = true;
+            stopClock();
+
+            resultTitle.textContent = data.result || "Партия завершена";
+            resultDescription.textContent = "Онлайн-партия завершена.";
+            resultOverlay.classList.add("visible");
+        }
+
+    }, error => {
+        console.error("Ошибка синхронизации:", error);
+        roomInfo.textContent = "Потеряно соединение с комнатой.";
+    });
+}
+
+async function publishOnlineMove() {
+    if (!onlineRoomRef || applyingRemoteMove) return;
+
+    onlineBusy = true;
+
+    try {
+        const history = game.history({ verbose: true });
+        const last = history[history.length - 1];
+
+        await onlineRoomRef.update({
+            fen: game.fen(),
+            turn: game.turn(),
+            moves: history.map(move => ({
+                from: move.from,
+                to: move.to,
+                san: move.san
+            })),
+            whiteTime,
+            blackTime,
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+
+    } catch (error) {
+        console.error("Не удалось отправить ход:", error);
+        descriptionElement.textContent =
+            "Не удалось синхронизировать ход. Проверь соединение.";
+    } finally {
+        onlineBusy = false;
+    }
+}
+
+function leaveOnlineRoom() {
+    if (onlineUnsubscribe) {
+        onlineUnsubscribe();
+        onlineUnsubscribe = null;
+    }
+
+    onlineRoomRef = null;
+    onlineRoomId = null;
+    onlineColor = null;
+    onlineBusy = false;
+}
+
+initializeFirebase();
+updateAvatars();
+updateClockDisplay();
 
 renderBoard();
 updateGameInfo();
 
-console.log("Infinity Chess: космические фигуры загружены!");
+console.log("Infinity Chess загружен.");
