@@ -66,6 +66,11 @@ let onlineColor = null;
 let onlineBusy = false;
 let applyingRemoteMove = false;
 
+// Ник текущего пользователя и ники соперников
+let currentNickname = "Игрок";
+let hostNickname = "Игрок";
+let guestNickname = "Игрок";
+
 let pieceId = 0;
 let boardSquares = new Map();
 
@@ -172,6 +177,60 @@ function createPieceSVG(color, type) {
 function updateAvatars() {
     whiteAvatar.innerHTML = createPieceSVG("w", "k");
     blackAvatar.innerHTML = createPieceSVG("b", "k");
+}
+
+// ==========================================
+// НИКИ ИГРОКОВ
+// ==========================================
+
+function cleanNickname(value) {
+    if (typeof value !== "string") return "Игрок";
+
+    const nickname = value.trim().slice(0, 20);
+    return nickname.length >= 3 ? nickname : "Игрок";
+}
+
+function updateOnlinePlayerNames() {
+    if (gameMode !== "online") return;
+
+    const whiteName = onlineRoomRef
+        ? (hostNickname && onlineColor === "b"
+            ? guestNickname
+            : hostNickname)
+        : "Игрок";
+
+    const blackName = onlineRoomRef
+        ? (onlineColor === "b"
+            ? hostNickname
+            : guestNickname)
+        : "Игрок";
+
+    whitePlayerName.textContent = cleanNickname(whiteName);
+    blackPlayerName.textContent = cleanNickname(blackName);
+}
+
+async function loadCurrentNickname() {
+    if (!onlineUser || !db) {
+        currentNickname = "Игрок";
+        return;
+    }
+
+    try {
+        const profileSnapshot = await db
+            .collection("users")
+            .doc(onlineUser.uid)
+            .get();
+
+        if (profileSnapshot.exists) {
+            const profile = profileSnapshot.data();
+            currentNickname = cleanNickname(profile.nickname);
+        } else {
+            currentNickname = "Игрок";
+        }
+    } catch (error) {
+        console.error("Не удалось загрузить ник:", error);
+        currentNickname = "Игрок";
+    }
 }
 
 // ==========================================
@@ -665,7 +724,7 @@ function finishGame(title, description) {
 // ==========================================
 
 const firebaseConfig = {
-    apiKey: "AIzaSyCWShJijh4xvTJLi40slPrq4uyKiqLK6wo",
+    apiKey: "AIzaSyCWShijh4xvTJLi40slPrq4uyKiqLK6wo",
     authDomain: "infinity-chess-fea22.firebaseapp.com",
     projectId: "infinity-chess-fea22",
     storageBucket: "infinity-chess-fea22.firebasestorage.app",
@@ -761,7 +820,12 @@ function initializeFirebase() {
                 onlineUser = credential.user;
                 firebaseReady = true;
 
-                console.log("Firebase подключён:", onlineUser.uid);
+                await loadCurrentNickname();
+
+                console.log(
+                    "Firebase подключён. Ник:",
+                    currentNickname
+                );
 
                 const params = new URLSearchParams(window.location.search);
                 const inviteCode = params.get("room");
@@ -813,6 +877,9 @@ async function createOnlineRoom() {
         gameMode = "online";
         boardFlipped = onlineColor === "b";
 
+        hostNickname = currentNickname;
+        guestNickname = "Ожидание игрока";
+
         game.reset();
 
         selectedSquare = null;
@@ -827,6 +894,10 @@ async function createOnlineRoom() {
             status: "waiting",
             host: onlineUser.uid,
             guest: null,
+
+            hostName: currentNickname,
+            guestName: "",
+
             hostColor: onlineColor,
             fen: game.fen(),
             moves: [],
@@ -859,6 +930,8 @@ async function createOnlineRoom() {
         statusElement.textContent = "Комната создана";
         descriptionElement.textContent =
             "Отправь другу ссылку или код комнаты: " + code;
+
+        updateOnlinePlayerNames();
 
         renderBoard();
         updateGameInfo();
@@ -906,6 +979,7 @@ async function joinOnlineRoom() {
 
         await ref.update({
             guest: onlineUser.uid,
+            guestName: currentNickname,
             status: "playing",
             updatedAt: firebase.firestore.FieldValue.serverTimestamp()
         });
@@ -919,6 +993,9 @@ async function joinOnlineRoom() {
         chosenColor = onlineColor;
         gameMode = "online";
         boardFlipped = onlineColor === "b";
+
+        hostNickname = cleanNickname(data.hostName);
+        guestNickname = currentNickname;
 
         game.load(data.fen);
 
@@ -937,6 +1014,7 @@ async function joinOnlineRoom() {
         connectionLabel.innerHTML = "<span></span> ОНЛАЙН";
 
         showInviteLink(code);
+        updateOnlinePlayerNames();
 
         listenToOnlineRoom();
 
@@ -977,6 +1055,14 @@ function listenToOnlineRoom() {
         if (!snapshot.exists) return;
 
         const data = snapshot.data();
+
+        // Обновляем ники при каждом изменении комнаты
+        hostNickname = cleanNickname(data.hostName);
+        guestNickname = data.guestName
+            ? cleanNickname(data.guestName)
+            : "Ожидание игрока";
+
+        updateOnlinePlayerNames();
 
         if (data.status === "waiting") {
             connectionLabel.innerHTML = "<span></span> ОЖИДАНИЕ ИГРОКА";
@@ -1077,6 +1163,9 @@ function leaveOnlineRoom() {
     onlineRoomId = null;
     onlineColor = null;
     onlineBusy = false;
+
+    hostNickname = "Игрок";
+    guestNickname = "Игрок";
 }
 
 // ==========================================
