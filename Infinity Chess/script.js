@@ -40,8 +40,4 @@ function showAbout() {
     });
 }
 
-document.getElementById("profileButton").addEventListener("click", () => {
-    showToast("Система профилей появится в следующих версиях.");
-});
-
 console.log("Infinity Chess успешно запущен!");
