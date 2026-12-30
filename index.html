@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -87,11 +88,13 @@
             </div>
 
             <div class="mode-grid">
+
                 <article class="mode-card classic-card">
                     <div class="card-top">
                         <span class="mode-number">01 / CLASSIC</span>
                         <span class="mode-symbol">♜</span>
                     </div>
+
                     <div class="card-content">
                         <h3>Классические шахматы</h3>
                         <p>
@@ -109,6 +112,7 @@
                         <span class="mode-number">02 / AI BATTLE</span>
                         <span class="mode-symbol">♞</span>
                     </div>
+
                     <div class="card-content">
                         <h3>Игра с ботом</h3>
                         <p>
@@ -126,6 +130,7 @@
                         <span class="mode-number">03 / INFINITY</span>
                         <span class="mode-symbol">∞</span>
                     </div>
+
                     <div class="card-content">
                         <h3>Модифицированные шахматы</h3>
                         <p>
@@ -137,6 +142,7 @@
                         </button>
                     </div>
                 </article>
+
             </div>
         </section>
 
@@ -150,11 +156,13 @@
                     <h3>Новые фигуры</h3>
                     <p>Создавай собственные шахматные фигуры.</p>
                 </div>
+
                 <div class="feature">
                     <span>✧</span>
                     <h3>Свои правила</h3>
                     <p>Меняй механику и условия игры.</p>
                 </div>
+
                 <div class="feature">
                     <span>⌘</span>
                     <h3>Сражения</h3>
@@ -185,26 +193,40 @@
 
     <!-- Окно профиля -->
     <div class="profile-overlay" id="profileOverlay" aria-hidden="true">
-        <section class="profile-modal" role="dialog" aria-modal="true" aria-labelledby="profileTitle">
-            <button class="profile-close" id="profileClose" aria-label="Закрыть">×</button>
-            <div class="profile-modal-label">INFINITY CHESS ACCOUNT</div>
-            <h2 id="profileTitle">Твой профиль</h2>
-            <p class="profile-subtitle">Твой игровой профиль в мире Infinity Chess.</p>
+        <div class="profile-modal" role="dialog" aria-modal="true" aria-labelledby="profileTitle">
+
+            <button class="profile-close" id="profileClose" aria-label="Закрыть">
+                ×
+            </button>
+
+            <div class="profile-modal-label">INFINITY CHESS / PLAYER</div>
+            <h2 id="profileTitle">Мой профиль</h2>
+            <p class="profile-subtitle">
+                Твой игровой профиль и личная статистика.
+            </p>
 
             <div class="profile-avatar" id="profileAvatarPreview">♟</div>
 
-            <label class="profile-field-label" for="nicknameInput">Игровой никнейм</label>
-            <input id="nicknameInput" class="profile-input" type="text" maxlength="20"
-                   minlength="2" placeholder="Например, InfinityPlayer" autocomplete="nickname">
+            <label class="profile-field-label" for="nicknameInput">
+                Никнейм
+            </label>
+            <input
+                class="profile-input"
+                id="nicknameInput"
+                type="text"
+                maxlength="20"
+                placeholder="Введите никнейм"
+                autocomplete="nickname"
+            >
 
             <label class="profile-field-label">Выбери аватар</label>
             <div class="avatar-choices" id="avatarChoices">
-                <button type="button" class="avatar-choice selected" data-avatar="♟">♟</button>
-                <button type="button" class="avatar-choice" data-avatar="♞">♞</button>
-                <button type="button" class="avatar-choice" data-avatar="♜">♜</button>
-                <button type="button" class="avatar-choice" data-avatar="♛">♛</button>
-                <button type="button" class="avatar-choice" data-avatar="♚">♚</button>
-                <button type="button" class="avatar-choice" data-avatar="✦">✦</button>
+                <button class="avatar-choice selected" type="button" data-avatar="♟">♟</button>
+                <button class="avatar-choice" type="button" data-avatar="♞">♞</button>
+                <button class="avatar-choice" type="button" data-avatar="♜">♜</button>
+                <button class="avatar-choice" type="button" data-avatar="♛">♛</button>
+                <button class="avatar-choice" type="button" data-avatar="♚">♚</button>
+                <button class="avatar-choice" type="button" data-avatar="✦">✦</button>
             </div>
 
             <div class="profile-id-row">
@@ -212,16 +234,39 @@
                 <strong id="profileId">Загрузка...</strong>
             </div>
 
+            <label class="profile-field-label">Статистика</label>
             <div class="profile-stats">
-                <div><strong id="gamesPlayed">0</strong><span>Сыграно</span></div>
-                <div><strong id="gamesWon">0</strong><span>Победы</span></div>
-                <div><strong id="gamesLost">0</strong><span>Поражения</span></div>
-                <div><strong id="gamesDrawn">0</strong><span>Ничьи</span></div>
+                <div>
+                    <strong id="gamesPlayed">0</strong>
+                    <span>Игр</span>
+                </div>
+                <div>
+                    <strong id="gamesWon">0</strong>
+                    <span>Побед</span>
+                </div>
+                <div>
+                    <strong id="gamesLost">0</strong>
+                    <span>Поражений</span>
+                </div>
+                <div>
+                    <strong id="gamesDrawn">0</strong>
+                    <span>Ничьих</span>
+                </div>
             </div>
 
-            <p class="profile-status" id="profileStatus" aria-live="polite">Подключаем профиль...</p>
-            <button class="profile-save-button" id="saveProfileButton" disabled>Сохранить профиль</button>
-        </section>
+            <div class="profile-status" id="profileStatus" aria-live="polite">
+                Подключение...
+            </div>
+
+            <button
+                class="profile-save-button"
+                id="saveProfileButton"
+                type="button"
+                disabled
+            >
+                Сохранить профиль
+            </button>
+        </div>
     </div>
 
     <script src="script.js"></script>

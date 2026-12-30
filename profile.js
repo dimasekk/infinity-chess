@@ -1,9 +1,12 @@
+
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+
 import {
     getAuth,
     signInAnonymously,
     onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+
 import {
     getFirestore,
     doc,
@@ -13,7 +16,7 @@ import {
     serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
-// Конфигурация Firebase проекта Infinity Chess
+// Firebase
 const firebaseConfig = {
     apiKey: "AIzaSyCWShJijh4xvTJLi40slPrq4uyKiqLK6wo",
     authDomain: "infinity-chess-fea22.firebaseapp.com",
@@ -27,7 +30,9 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 
+// Элементы страницы
 const $ = (id) => document.getElementById(id);
+
 const overlay = $("profileOverlay");
 const profileButton = $("profileButton");
 const closeButton = $("profileClose");
@@ -43,11 +48,13 @@ let currentUser = null;
 let selectedAvatar = "♟";
 let profileReady = false;
 
+// Статус профиля
 function setStatus(message, type = "") {
     statusText.textContent = message;
     statusText.className = `profile-status ${type}`;
 }
 
+// Открытие и закрытие профиля
 function openProfile() {
     overlay.classList.add("open");
     overlay.setAttribute("aria-hidden", "false");
@@ -62,15 +69,23 @@ function closeProfile() {
 
 profileButton.addEventListener("click", openProfile);
 closeButton.addEventListener("click", closeProfile);
+
 overlay.addEventListener("click", (event) => {
-    if (event.target === overlay) closeProfile();
-});
-document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && overlay.classList.contains("open")) closeProfile();
+    if (event.target === overlay) {
+        closeProfile();
+    }
 });
 
+document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && overlay.classList.contains("open")) {
+        closeProfile();
+    }
+});
+
+// Выбор аватара
 avatarChoices.addEventListener("click", (event) => {
     const button = event.target.closest("[data-avatar]");
+
     if (!button) return;
 
     selectedAvatar = button.dataset.avatar;
@@ -81,63 +96,85 @@ avatarChoices.addEventListener("click", (event) => {
     });
 });
 
+// Отображение статистики
 function showStats(stats = {}) {
     $("gamesPlayed").textContent = Number(stats.played || 0);
-    $("gamesWon").textContent = Number(stats.wins || 0);
-    $("gamesLost").textContent = Number(stats.losses || 0);
-    $("gamesDrawn").textContent = Number(stats.draws || 0);
+    $("gamesWon").textContent = Number(stats.won || 0);
+    $("gamesLost").textContent = Number(stats.lost || 0);
+    $("gamesDrawn").textContent = Number(stats.drawn || 0);
 }
 
+// Отображение профиля
 function showProfile(profile, uid) {
     nicknameInput.value = profile.nickname || "Игрок";
+
     selectedAvatar = profile.avatar || "♟";
+
     avatarPreview.textContent = selectedAvatar;
     headerAvatar.textContent = selectedAvatar;
+
     profileButtonText.textContent = profile.nickname || "Мой профиль";
-    $("profileId").textContent = `IC-${uid.slice(0, 8).toUpperCase()}`;
+
+    $("profileId").textContent =
+        `IC-${uid.slice(0, 8).toUpperCase()}`;
+
     showStats(profile.stats);
 
     avatarChoices.querySelectorAll(".avatar-choice").forEach((item) => {
-        item.classList.toggle("selected", item.dataset.avatar === selectedAvatar);
+        item.classList.toggle(
+            "selected",
+            item.dataset.avatar === selectedAvatar
+        );
     });
 }
 
+// Создание или загрузка профиля
 async function ensureProfile(user) {
     const profileRef = doc(db, "users", user.uid);
     const snapshot = await getDoc(profileRef);
 
     if (!snapshot.exists()) {
         const newProfile = {
-            uid: user.uid,
             nickname: "Игрок",
             avatar: "♟",
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
             stats: {
                 played: 0,
-                wins: 0,
-                losses: 0,
-                draws: 0
+                won: 0,
+                lost: 0,
+                drawn: 0
             }
         };
+
         await setDoc(profileRef, newProfile);
+
         return {
-            uid: user.uid,
             nickname: "Игрок",
             avatar: "♟",
-            stats: { played: 0, wins: 0, losses: 0, draws: 0 }
+            stats: {
+                played: 0,
+                won: 0,
+                lost: 0,
+                drawn: 0
+            }
         };
     }
 
     return snapshot.data();
 }
 
+// Сохранение профиля
 saveButton.addEventListener("click", async () => {
     if (!currentUser || !profileReady) return;
 
     const nickname = nicknameInput.value.trim();
-    if (nickname.length < 2 || nickname.length > 20) {
-        setStatus("Никнейм должен содержать от 2 до 20 символов.", "error");
+
+    if (nickname.length < 3 || nickname.length > 20) {
+        setStatus(
+            "Никнейм должен содержать от 3 до 20 символов.",
+            "error"
+        );
         return;
     }
 
@@ -146,43 +183,67 @@ saveButton.addEventListener("click", async () => {
 
     try {
         const profileRef = doc(db, "users", currentUser.uid);
+
         await updateDoc(profileRef, {
-            nickname,
+            nickname: nickname,
             avatar: selectedAvatar,
             updatedAt: serverTimestamp()
         });
 
         const snapshot = await getDoc(profileRef);
+
         showProfile(snapshot.data(), currentUser.uid);
+
         setStatus("Профиль успешно сохранён!", "success");
+
     } catch (error) {
         console.error("Ошибка сохранения профиля:", error);
-        setStatus("Не удалось сохранить. Проверь правила Firestore.", "error");
+
+        setStatus(
+            "Не удалось сохранить профиль. Проверь Firestore Rules.",
+            "error"
+        );
+
     } finally {
         saveButton.disabled = false;
     }
 });
 
+// Авторизация и загрузка профиля
 onAuthStateChanged(auth, async (user) => {
     if (!user) {
         try {
             await signInAnonymously(auth);
         } catch (error) {
             console.error("Ошибка гостевого входа:", error);
-            setStatus("Не удалось войти анонимно. Проверь Firebase Authentication.", "error");
+
+            setStatus(
+                "Не удалось войти анонимно. Проверь Firebase Authentication.",
+                "error"
+            );
         }
+
         return;
     }
 
     currentUser = user;
+
     try {
         const profile = await ensureProfile(user);
+
         showProfile(profile, user.uid);
+
         profileReady = true;
         saveButton.disabled = false;
+
         setStatus("Гостевой профиль подключён.", "success");
+
     } catch (error) {
         console.error("Ошибка загрузки профиля:", error);
-        setStatus("Ошибка подключения профиля. Проверь Authorized domains и Firestore Rules.", "error");
+
+        setStatus(
+            "Ошибка подключения профиля. Проверь Firestore Rules.",
+            "error"
+        );
     }
 });
