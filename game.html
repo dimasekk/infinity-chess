@@ -23,7 +23,7 @@
             <img src="logo.png" alt="Infinity Chess">
         </a>
 
-        <div class="online-label">
+        <div class="online-label" id="connectionLabel">
             <span></span>
             ЛОКАЛЬНАЯ ИГРА
         </div>
@@ -41,73 +41,114 @@
 
             <section class="board-section">
 
+                <!-- ЧЁРНЫЙ ИГРОК -->
+
                 <div class="player-card" id="blackPlayer">
-                    <div class="player-avatar black-avatar">♚</div>
+
+                    <div class="player-avatar black-avatar" id="blackAvatar"></div>
+
                     <div class="player-info">
-                        <strong>Игрок 2</strong>
+                        <strong id="blackPlayerName">Игрок 2</strong>
                         <span>Чёрные фигуры</span>
                     </div>
+
+                    <div class="player-clock" id="blackClock">
+                        10:00
+                    </div>
+
                     <div class="turn-indicator" id="blackIndicator"></div>
+
                 </div>
+
+                <!-- ШАХМАТНАЯ ДОСКА -->
 
                 <div class="board-frame">
                     <div class="chess-board" id="chessBoard"></div>
                 </div>
 
+                <!-- БЕЛЫЙ ИГРОК -->
+
                 <div class="player-card" id="whitePlayer">
-                    <div class="player-avatar white-avatar">♔</div>
+
+                    <div class="player-avatar white-avatar" id="whiteAvatar"></div>
+
                     <div class="player-info">
-                        <strong>Игрок 1</strong>
+                        <strong id="whitePlayerName">Игрок 1</strong>
                         <span>Белые фигуры</span>
                     </div>
+
+                    <div class="player-clock active-clock" id="whiteClock">
+                        10:00
+                    </div>
+
                     <div class="turn-indicator active" id="whiteIndicator"></div>
+
                 </div>
 
             </section>
 
+            <!-- ПАНЕЛЬ ПАРТИИ -->
+
             <aside class="game-sidebar">
 
                 <div class="game-status-card">
+
                     <div class="section-label">ТЕКУЩАЯ ПАРТИЯ</div>
 
                     <div class="status-heading" id="gameStatus">
-                        Ход белых
+                        Подготовка к игре
                     </div>
 
                     <p id="statusDescription">
-                        Игрок 1 начинает партию.
+                        Выбери настройки и начинай партию.
                     </p>
+
                 </div>
 
                 <div class="game-actions">
+
                     <button class="new-game-button" id="newGameButton">
                         + Новая партия
                     </button>
 
-                    <button class="undo-button" id="undoButton" disabled>
-                        ↶ Отменить ход
+                    <button class="undo-button" id="flipBoardButton">
+                        ↻ Перевернуть доску
                     </button>
+
                 </div>
 
-                <div class="moves-card">
-                    <div class="moves-heading">
-                        <h2>История ходов</h2>
-                        <span id="moveCount">0 ходов</span>
+                <!-- ОНЛАЙН -->
+
+                <div class="online-card">
+
+                    <div class="section-label">ОНЛАЙН-ИГРА</div>
+
+                    <div class="online-description">
+                        Играй с другом через интернет.
                     </div>
 
-                    <div class="moves-list" id="movesList">
-                        <div class="empty-moves">
-                            Здесь появятся ходы игроков.
-                        </div>
-                    </div>
-                </div>
+                    <button class="online-button" id="createRoomButton">
+                        Создать комнату
+                    </button>
 
-                <div class="rules-note">
-                    <span>✦</span>
-                    <p>
-                        Игроки ходят по очереди.
-                        Белые начинают первыми.
-                    </p>
+                    <div class="online-divider">
+                        <span>или</span>
+                    </div>
+
+                    <input
+                        type="text"
+                        id="roomCodeInput"
+                        placeholder="Код комнаты"
+                        maxlength="8"
+                        autocomplete="off"
+                    >
+
+                    <button class="join-room-button" id="joinRoomButton">
+                        Присоединиться
+                    </button>
+
+                    <div class="room-info" id="roomInfo"></div>
+
                 </div>
 
             </aside>
@@ -121,21 +162,153 @@
 
     </main>
 
+    <!-- ОКНО НАСТРОЙКИ НОВОЙ ПАРТИИ -->
+
+    <div class="setup-overlay visible" id="setupOverlay">
+
+        <div class="setup-modal">
+
+            <div class="section-label">INFINITY CHESS</div>
+
+            <h2>Новая партия</h2>
+
+            <p class="setup-description">
+                Настрой игру перед началом.
+            </p>
+
+            <div class="setup-section">
+
+                <label>Режим игры</label>
+
+                <div class="setup-options" id="gameModeOptions">
+
+                    <button class="setup-option selected" data-mode="local">
+                        За одним устройством
+                    </button>
+
+                    <button class="setup-option" data-mode="online">
+                        Онлайн
+                    </button>
+
+                </div>
+
+            </div>
+
+            <div class="setup-section">
+
+                <label>Твои фигуры</label>
+
+                <div class="color-options" id="colorOptions">
+
+                    <button class="color-option selected" data-color="w">
+                        <span class="color-preview white-preview">♔</span>
+                        Белые
+                    </button>
+
+                    <button class="color-option" data-color="b">
+                        <span class="color-preview black-preview">♚</span>
+                        Чёрные
+                    </button>
+
+                </div>
+
+            </div>
+
+            <div class="setup-section">
+
+                <label>Контроль времени</label>
+
+                <div class="time-options" id="timeOptions">
+
+                    <button class="time-option" data-time="0">
+                        Без времени
+                    </button>
+
+                    <button class="time-option selected" data-time="600">
+                        10 минут
+                    </button>
+
+                    <button class="time-option" data-time="300">
+                        5 минут
+                    </button>
+
+                    <button class="time-option" data-time="180">
+                        3 минуты
+                    </button>
+
+                    <button class="time-option" data-time="60">
+                        1 минута
+                    </button>
+
+                </div>
+
+            </div>
+
+            <button class="start-game-button" id="startGameButton">
+                Начать партию
+            </button>
+
+            <p class="setup-error" id="setupError"></p>
+
+        </div>
+
+    </div>
+
+    <!-- ПРЕВРАЩЕНИЕ ПЕШКИ -->
+
     <div class="promotion-overlay" id="promotionOverlay">
+
         <div class="promotion-modal">
+
             <h2>Превращение пешки</h2>
+
             <p>Выбери фигуру для превращения.</p>
 
             <div class="promotion-options">
+
                 <button data-piece="q">♕</button>
                 <button data-piece="r">♖</button>
                 <button data-piece="b">♗</button>
                 <button data-piece="n">♘</button>
+
             </div>
+
         </div>
+
+    </div>
+
+    <!-- ЗАВЕРШЕНИЕ ПАРТИИ -->
+
+    <div class="result-overlay" id="resultOverlay">
+
+        <div class="result-modal">
+
+            <div class="section-label">INFINITY CHESS</div>
+
+            <h2 id="resultTitle">Партия завершена</h2>
+
+            <p id="resultDescription"></p>
+
+            <button class="start-game-button" id="resultNewGameButton">
+                Новая партия
+            </button>
+
+            <button class="result-close-button" id="resultCloseButton">
+                Закрыть
+            </button>
+
+        </div>
+
     </div>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+
+    <!-- Firebase для онлайн-режима -->
+
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+
     <script src="game.js"></script>
 
 </body>
