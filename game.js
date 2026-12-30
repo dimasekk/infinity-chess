@@ -6,7 +6,6 @@
 // ==========================================
 
 const game = new Chess();
-
 const $ = id => document.getElementById(id);
 
 const boardElement = $("chessBoard");
@@ -49,6 +48,7 @@ let pendingPromotion = null;
 let chosenColor = "w";
 let boardFlipped = false;
 let gameMode = "local";
+let selectedMode = "local";
 
 let initialTime = 600;
 let whiteTime = 600;
@@ -66,6 +66,9 @@ let onlineColor = null;
 let onlineBusy = false;
 let applyingRemoteMove = false;
 
+let pieceId = 0;
+let boardSquares = new Map();
+
 const pieceShapes = {
     k: `
         <path d="M46 7h8v9h9v8h-9v9h-8v-9h-9v-8h9z"/>
@@ -74,7 +77,6 @@ const pieceShapes = {
         <path d="M18 84h64v9H18z"/>
         <path d="M39 44h22" fill="none" stroke="#fff" stroke-width="2"/>
     `,
-
     q: `
         <path d="M22 29l13 13 15-27 15 27 13-13-6 34H28z"/>
         <circle cx="22" cy="24" r="6"/>
@@ -83,7 +85,6 @@ const pieceShapes = {
         <path d="M29 65h42l7 17H22z"/>
         <path d="M17 85h66v8H17z"/>
     `,
-
     r: `
         <path d="M22 14h14v14h9V14h10v14h9V14h14v25H22z"/>
         <path d="M29 43h42l-5 36H34z"/>
@@ -91,34 +92,24 @@ const pieceShapes = {
         <path d="M37 48v25M50 48v25M63 48v25"
             fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2"/>
     `,
-
     b: `
         <path d="M50 9c-13 12-18 24-10 35l-9 12h38l-9-12c8-11 3-23-10-35z"/>
         <path d="M40 23l20 27" fill="none" stroke="#fff" stroke-width="3"/>
         <path d="M31 61h38l7 19H24z"/>
         <path d="M19 84h62v9H19z"/>
     `,
-
     n: `
-        <path d="
-            M25 82 L27 69 L32 57 L29 46
-            L22 36 L29 26 L39 17 L47 9
-            L53 20 L65 23 L78 35 L75 45
-            L67 51 L71 62 L79 82 Z"/>
-
+        <path d="M25 82 L27 69 L32 57 L29 46 L22 36 L29 26 L39 17 L47 9 L53 20 L65 23 L78 35 L75 45 L67 51 L71 62 L79 82 Z"/>
         <path d="M39 17 L37 5 L49 14 L53 20 Z"/>
         <path d="M53 20 L58 7 L64 25 Z"/>
         <path d="M65 29 Q73 30 78 35 L75 45 L64 44 L57 38 Z"/>
         <path d="M30 47 Q42 37 54 42 L65 51 L56 61 L43 58 L36 73 L29 68 Z"/>
         <path d="M67 36l8 2-4 4z" fill="#171323"/>
         <circle cx="62" cy="31" r="3" fill="#fff"/>
-
         <path d="M34 53 L43 47 L48 55 L42 66 L35 76 Z"
             fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="2"/>
-
         <path d="M25 83h55v10H25z"/>
     `,
-
     p: `
         <circle cx="50" cy="27" r="15"/>
         <path d="M39 44h22l8 29H31z"/>
@@ -127,13 +118,13 @@ const pieceShapes = {
     `
 };
 
-// ВАЖНО: счётчик никогда не сбрасывается при перерисовке доски.
-let pieceId = 0;
+// ==========================================
+// SVG FIGURES
+// ==========================================
 
 function createPieceSVG(color, type) {
     const isWhite = color === "w";
     const id = "piece-" + (++pieceId);
-
     const gradient = id + "-gradient";
     const glow = id + "-glow";
 
@@ -142,11 +133,9 @@ function createPieceSVG(color, type) {
              viewBox="0 0 100 100"
              aria-hidden="true"
              focusable="false">
-
             <defs>
                 <linearGradient id="${gradient}"
                     x1="0%" y1="0%" x2="100%" y2="100%">
-
                     ${isWhite ? `
                         <stop offset="0%" stop-color="#ffffff"/>
                         <stop offset="35%" stop-color="#e4edff"/>
@@ -158,38 +147,27 @@ function createPieceSVG(color, type) {
                         <stop offset="70%" stop-color="#352943"/>
                         <stop offset="100%" stop-color="#151020"/>
                     `}
-
                 </linearGradient>
-
                 <filter id="${glow}"
-                    x="-60%" y="-60%" width="220%" height="220%">
-
-                    <feGaussianBlur stdDeviation="2.5" result="blur"/>
-
+                    x="-40%" y="-40%" width="180%" height="180%">
+                    <feGaussianBlur stdDeviation="1.5" result="blur"/>
                     <feMerge>
                         <feMergeNode in="blur"/>
                         <feMergeNode in="SourceGraphic"/>
                     </feMerge>
                 </filter>
             </defs>
-
             <g fill="url(#${gradient})"
                stroke="${isWhite ? "#eaf2ff" : "#c0a1ff"}"
                stroke-width="2.4"
                stroke-linejoin="round"
                stroke-linecap="round"
                filter="url(#${glow})">
-
                 ${pieceShapes[type]}
-
             </g>
         </svg>
     `;
 }
-
-// ==========================================
-// АВАТАРЫ
-// ==========================================
 
 function updateAvatars() {
     whiteAvatar.innerHTML = createPieceSVG("w", "k");
@@ -197,24 +175,73 @@ function updateAvatars() {
 }
 
 // ==========================================
-// ДОСКА
+// ДОСКА — СОЗДАЁМ КЛЕТКИ ОДИН РАЗ
 // ==========================================
 
 function getSquare(row, col) {
     return files[col] + (8 - row);
 }
 
-function renderBoard() {
-    boardElement.innerHTML = "";
+function createBoardOnce() {
+    if (boardSquares.size === 64) return;
 
-    // Не сбрасываем pieceId: каждый SVG получает уникальные ID.
+    boardElement.innerHTML = "";
+    boardSquares.clear();
+
+    const fragment = document.createDocumentFragment();
+
+    for (let visualRow = 0; visualRow < 8; visualRow++) {
+        for (let visualCol = 0; visualCol < 8; visualCol++) {
+            const square = document.createElement("button");
+            square.type = "button";
+            square.className = "square";
+
+            const rank = document.createElement("span");
+            rank.className = "coordinate rank";
+
+            const file = document.createElement("span");
+            file.className = "coordinate file";
+
+            const pieceElement = document.createElement("span");
+            pieceElement.className = "piece";
+
+            square.appendChild(pieceElement);
+            square.appendChild(rank);
+            square.appendChild(file);
+
+            square.addEventListener("click", () => {
+                const squareName = square.dataset.square;
+                if (squareName) handleSquareClick(squareName);
+            });
+
+            fragment.appendChild(square);
+        }
+    }
+
+    boardElement.appendChild(fragment);
+
+    Array.from(boardElement.children).forEach(square => {
+        boardSquares.set(square, {
+            piece: square.querySelector(".piece"),
+            rank: square.querySelector(".rank"),
+            file: square.querySelector(".file")
+        });
+    });
+}
+
+function renderBoard() {
+    createBoardOnce();
 
     const position = game.board();
     const inCheck = game.in_check();
     const checkedColor = game.turn();
 
+    let visualIndex = 0;
+
     for (let visualRow = 0; visualRow < 8; visualRow++) {
         for (let visualCol = 0; visualCol < 8; visualCol++) {
+            const square = boardElement.children[visualIndex++];
+            const elements = boardSquares.get(square);
 
             const row = boardFlipped ? 7 - visualRow : visualRow;
             const col = boardFlipped ? 7 - visualCol : visualCol;
@@ -222,75 +249,47 @@ function renderBoard() {
             const squareName = getSquare(row, col);
             const piece = position[row][col];
 
-            const square = document.createElement("button");
+            square.dataset.square = squareName;
 
-            square.type = "button";
             square.className =
                 "square " + ((row + col) % 2 === 0 ? "light" : "dark");
 
-            square.dataset.square = squareName;
-            square.setAttribute("aria-label", squareName);
+            square.classList.toggle(
+                "selected",
+                selectedSquare === squareName
+            );
 
-            if (selectedSquare === squareName) {
-                square.classList.add("selected");
-            }
+            const isLastMove = lastMove &&
+                (lastMove.from === squareName || lastMove.to === squareName);
 
-            if (
-                lastMove &&
-                (lastMove.from === squareName || lastMove.to === squareName)
-            ) {
-                square.classList.add("last-move");
-            }
+            square.classList.toggle("last-move", Boolean(isLastMove));
 
-            const moveHere = possibleMoves.find(
+            const moveHere = possibleMoves.some(
                 move => move.to === squareName
             );
 
-            if (moveHere) {
-                square.classList.add(
-                    piece ? "legal-capture" : "legal-target"
-                );
-            }
+            square.classList.toggle(
+                "legal-target",
+                Boolean(moveHere && !piece)
+            );
 
-            if (piece) {
-                const pieceElement = document.createElement("span");
-                pieceElement.className = "piece";
+            square.classList.toggle(
+                "legal-capture",
+                Boolean(moveHere && piece)
+            );
 
-                pieceElement.innerHTML = createPieceSVG(
-                    piece.color,
-                    piece.type
-                );
+            elements.piece.innerHTML = piece
+                ? createPieceSVG(piece.color, piece.type)
+                : "";
 
-                square.appendChild(pieceElement);
+            square.classList.toggle(
+                "king-in-check",
+                Boolean(piece && piece.type === "k" &&
+                    piece.color === checkedColor && inCheck)
+            );
 
-                if (
-                    piece.type === "k" &&
-                    piece.color === checkedColor &&
-                    inCheck
-                ) {
-                    square.classList.add("king-in-check");
-                }
-            }
-
-            if (visualCol === 0) {
-                const rank = document.createElement("span");
-                rank.className = "coordinate rank";
-                rank.textContent = 8 - row;
-                square.appendChild(rank);
-            }
-
-            if (visualRow === 7) {
-                const file = document.createElement("span");
-                file.className = "coordinate file";
-                file.textContent = files[col];
-                square.appendChild(file);
-            }
-
-            square.addEventListener("click", () => {
-                handleSquareClick(squareName);
-            });
-
-            boardElement.appendChild(square);
+            elements.rank.textContent = visualCol === 0 ? 8 - row : "";
+            elements.file.textContent = visualRow === 7 ? files[col] : "";
         }
     }
 
@@ -303,10 +302,8 @@ function renderBoard() {
 
 function handleSquareClick(squareName) {
     if (game.game_over() || pendingPromotion || gameFinished) return;
-
-    if (gameMode === "online" && game.turn() !== onlineColor) {
-        return;
-    }
+    if (gameMode === "online" && game.turn() !== onlineColor) return;
+    if (onlineBusy) return;
 
     const piece = game.get(squareName);
 
@@ -325,7 +322,6 @@ function handleSquareClick(squareName) {
                     from: selectedSquare,
                     to: squareName
                 };
-
                 promotionOverlay.classList.add("visible");
                 return;
             }
@@ -352,34 +348,22 @@ function handleSquareClick(squareName) {
 
 function selectPiece(squareName) {
     selectedSquare = squareName;
-
     possibleMoves = game.moves({
         square: squareName,
         verbose: true
     });
-
     renderBoard();
 }
 
 async function makeMove(from, to, promotion = "q") {
     if (gameFinished || onlineBusy) return;
-
     if (gameMode === "online" && game.turn() !== onlineColor) return;
 
     try {
-        const move = game.move({
-            from,
-            to,
-            promotion
-        });
-
+        const move = game.move({ from, to, promotion });
         if (!move) return;
 
-        lastMove = {
-            from: move.from,
-            to: move.to
-        };
-
+        lastMove = { from: move.from, to: move.to };
         selectedSquare = null;
         possibleMoves = [];
         pendingPromotion = null;
@@ -396,7 +380,6 @@ async function makeMove(from, to, promotion = "q") {
         if (!game.game_over()) {
             startClockIfNeeded();
         }
-
     } catch (error) {
         console.error("Ошибка хода:", error);
     }
@@ -434,7 +417,6 @@ function updatePlayers() {
 function updateGameInfo() {
     if (game.in_checkmate()) {
         const winner = game.turn() === "w" ? "Чёрные" : "Белые";
-
         statusElement.textContent = "Мат!";
         descriptionElement.textContent = winner + " победили!";
         finishGame(winner + " победили", "Партия завершилась матом.");
@@ -458,10 +440,8 @@ function updateGameInfo() {
     if (game.in_check()) {
         statusElement.textContent =
             game.turn() === "w" ? "Шах белым!" : "Шах чёрным!";
-
         descriptionElement.textContent =
             "Король под шахом. Нужно защититься.";
-
         return;
     }
 
@@ -477,8 +457,6 @@ function updateGameInfo() {
 // ==========================================
 // ВЫБОР ЦВЕТА И НАСТРОЕК
 // ==========================================
-
-let selectedMode = "local";
 
 document.querySelectorAll("[data-mode]").forEach(button => {
     button.addEventListener("click", () => {
@@ -512,19 +490,15 @@ document.querySelectorAll("[data-time]").forEach(button => {
 
 function resetClocks() {
     stopClock();
-
     whiteTime = initialTime;
     blackTime = initialTime;
-
     clockRunning = false;
     lastClockUpdate = 0;
-
     updateClockDisplay();
 }
 
 function startLocalGame() {
     leaveOnlineRoom();
-
     game.reset();
 
     gameMode = "local";
@@ -535,7 +509,6 @@ function startLocalGame() {
     lastMove = null;
     pendingPromotion = null;
     gameFinished = false;
-
     onlineColor = null;
 
     resetClocks();
@@ -553,6 +526,8 @@ function startLocalGame() {
 
     renderBoard();
     updateGameInfo();
+
+    startClockIfNeeded();
 }
 
 $("startGameButton").addEventListener("click", async () => {
@@ -603,8 +578,15 @@ function updateClockDisplay() {
     whiteClock.textContent = formatTime(whiteTime);
     blackClock.textContent = formatTime(blackTime);
 
-    whiteClock.classList.toggle("low-time", whiteTime <= 30 && initialTime > 0);
-    blackClock.classList.toggle("low-time", blackTime <= 30 && initialTime > 0);
+    whiteClock.classList.toggle(
+        "low-time",
+        whiteTime <= 30 && initialTime > 0
+    );
+
+    blackClock.classList.toggle(
+        "low-time",
+        blackTime <= 30 && initialTime > 0
+    );
 }
 
 function stopClock() {
@@ -612,7 +594,6 @@ function stopClock() {
         clearInterval(clockInterval);
         clockInterval = null;
     }
-
     clockRunning = false;
 }
 
@@ -630,7 +611,6 @@ function startClockIfNeeded() {
 
         const now = Date.now();
         const elapsed = (now - lastClockUpdate) / 1000;
-
         lastClockUpdate = now;
 
         if (game.turn() === "w") {
@@ -654,7 +634,7 @@ function startClockIfNeeded() {
         }
 
         updateClockDisplay();
-    }, 200);
+    }, 250);
 }
 
 // ==========================================
@@ -669,7 +649,6 @@ function finishGame(title, description) {
 
     resultTitle.textContent = title;
     resultDescription.textContent = description;
-
     resultOverlay.classList.add("visible");
 
     if (gameMode === "online" && onlineRoomRef) {
@@ -682,7 +661,7 @@ function finishGame(title, description) {
 }
 
 // ==========================================
-// FIREBASE — ОНЛАЙН-ИГРА
+// FIREBASE
 // ==========================================
 
 const firebaseConfig = {
@@ -696,6 +675,73 @@ const firebaseConfig = {
 
 let db = null;
 let firebaseReady = false;
+
+// ==========================================
+// ПРИГЛАШЕНИЕ ПО ССЫЛКЕ
+// ==========================================
+
+function getInviteUrl(code) {
+    const url = new URL(window.location.href);
+    url.search = "";
+    url.hash = "";
+    url.searchParams.set("room", code);
+    return url.href;
+}
+
+function showInviteLink(code) {
+    const inviteUrl = getInviteUrl(code);
+
+    let invitePanel = $("invitePanel");
+
+    if (!invitePanel) {
+        invitePanel = document.createElement("div");
+        invitePanel.id = "invitePanel";
+        invitePanel.className = "invite-panel";
+
+        roomInfo.insertAdjacentElement("afterend", invitePanel);
+    }
+
+    invitePanel.innerHTML = `
+        <input
+            id="inviteLinkInput"
+            type="text"
+            readonly
+            aria-label="Ссылка на комнату"
+        >
+        <button id="shareInviteButton" type="button">
+            Поделиться ссылкой
+        </button>
+    `;
+
+    $("inviteLinkInput").value = inviteUrl;
+
+    $("shareInviteButton").addEventListener("click", async () => {
+        const button = $("shareInviteButton");
+
+        try {
+            if (navigator.share) {
+                await navigator.share({
+                    title: "Infinity Chess",
+                    text: "Присоединяйся ко мне в шахматах!",
+                    url: inviteUrl
+                });
+            } else if (navigator.clipboard && window.isSecureContext) {
+                await navigator.clipboard.writeText(inviteUrl);
+                button.textContent = "Ссылка скопирована!";
+            } else {
+                $("inviteLinkInput").select();
+                document.execCommand("copy");
+                button.textContent = "Ссылка скопирована!";
+            }
+        } catch (error) {
+            if (error.name !== "AbortError") {
+                console.error("Ошибка отправки ссылки:", error);
+                $("inviteLinkInput").select();
+                button.textContent = "Выдели и скопируй ссылку";
+            }
+        }
+    });
+}
 
 function initializeFirebase() {
     if (!window.firebase) {
@@ -711,10 +757,25 @@ function initializeFirebase() {
         db = firebase.firestore();
 
         firebase.auth().signInAnonymously()
-            .then(credential => {
+            .then(async credential => {
                 onlineUser = credential.user;
                 firebaseReady = true;
+
                 console.log("Firebase подключён:", onlineUser.uid);
+
+                const params = new URLSearchParams(window.location.search);
+                const inviteCode = params.get("room");
+
+                if (inviteCode && /^[A-Z0-9]{6}$/i.test(inviteCode)) {
+                    roomCodeInput.value = inviteCode.toUpperCase();
+
+                    selectedMode = "online";
+                    gameMode = "online";
+
+                    setupOverlay.classList.add("visible");
+
+                    await joinOnlineRoom();
+                }
             })
             .catch(error => {
                 console.error("Ошибка авторизации Firebase:", error);
@@ -744,6 +805,8 @@ async function createOnlineRoom() {
     }
 
     try {
+        leaveOnlineRoom();
+
         const code = generateRoomCode();
 
         onlineColor = chosenColor;
@@ -789,11 +852,13 @@ async function createOnlineRoom() {
         roomInfo.textContent = "Код комнаты: " + code;
         roomCodeInput.value = code;
 
+        showInviteLink(code);
+
         connectionLabel.innerHTML = "<span></span> ОЖИДАНИЕ ИГРОКА";
 
         statusElement.textContent = "Комната создана";
         descriptionElement.textContent =
-            "Отправь другу код комнаты: " + code;
+            "Отправь другу ссылку или код комнаты: " + code;
 
         renderBoard();
         updateGameInfo();
@@ -845,6 +910,8 @@ async function joinOnlineRoom() {
             updatedAt: firebase.firestore.FieldValue.serverTimestamp()
         });
 
+        leaveOnlineRoom();
+
         onlineRoomRef = ref;
         onlineRoomId = code;
 
@@ -869,6 +936,8 @@ async function joinOnlineRoom() {
         roomInfo.textContent = "Ты подключился к комнате " + code;
         connectionLabel.innerHTML = "<span></span> ОНЛАЙН";
 
+        showInviteLink(code);
+
         listenToOnlineRoom();
 
         renderBoard();
@@ -892,9 +961,14 @@ $("createRoomButton").addEventListener("click", async () => {
 
 $("joinRoomButton").addEventListener("click", joinOnlineRoom);
 
+// ==========================================
+// СИНХРОНИЗАЦИЯ ОНЛАЙН-КОМНАТЫ
+// ==========================================
+
 function listenToOnlineRoom() {
     if (onlineUnsubscribe) {
         onlineUnsubscribe();
+        onlineUnsubscribe = null;
     }
 
     if (!onlineRoomRef) return;
@@ -908,12 +982,16 @@ function listenToOnlineRoom() {
             connectionLabel.innerHTML = "<span></span> ОЖИДАНИЕ ИГРОКА";
             statusElement.textContent = "Ожидание соперника";
             descriptionElement.textContent =
-                "Отправь код комнаты другу: " + onlineRoomId;
+                "Отправь ссылку или код комнаты: " + onlineRoomId;
             return;
         }
 
         if (data.status === "playing") {
             connectionLabel.innerHTML = "<span></span> ОНЛАЙН";
+
+            if (!clockRunning) {
+                startClockIfNeeded();
+            }
         }
 
         if (data.fen && data.fen !== game.fen()) {
@@ -1000,6 +1078,10 @@ function leaveOnlineRoom() {
     onlineColor = null;
     onlineBusy = false;
 }
+
+// ==========================================
+// ЗАПУСК
+// ==========================================
 
 initializeFirebase();
 updateAvatars();
