@@ -99,73 +99,22 @@ const pieceShapes = {
         <path d="M19 84h62v9H19z"/>
     `,
 
-    // Классический узнаваемый силуэт коня:
-    // голова, уши, морда, шея и грива.
     n: `
         <path d="
-            M25 82
-            L27 69
-            L32 57
-            L29 46
-            L22 36
-            L29 26
-            L39 17
-            L47 9
-            L53 20
-            L65 23
-            L78 35
-            L75 45
-            L67 51
-            L71 62
-            L79 82
-            Z"/>
+            M25 82 L27 69 L32 57 L29 46
+            L22 36 L29 26 L39 17 L47 9
+            L53 20 L65 23 L78 35 L75 45
+            L67 51 L71 62 L79 82 Z"/>
 
-        <path d="
-            M39 17
-            L37 5
-            L49 14
-            L53 20
-            Z"/>
-
-        <path d="
-            M53 20
-            L58 7
-            L64 25
-            Z"/>
-
-        <path d="
-            M65 29
-            Q73 30 78 35
-            L75 45
-            L64 44
-            L57 38
-            Z"/>
-
-        <path d="
-            M30 47
-            Q42 37 54 42
-            L65 51
-            L56 61
-            L43 58
-            L36 73
-            L29 68
-            Z"/>
-
+        <path d="M39 17 L37 5 L49 14 L53 20 Z"/>
+        <path d="M53 20 L58 7 L64 25 Z"/>
+        <path d="M65 29 Q73 30 78 35 L75 45 L64 44 L57 38 Z"/>
+        <path d="M30 47 Q42 37 54 42 L65 51 L56 61 L43 58 L36 73 L29 68 Z"/>
         <path d="M67 36l8 2-4 4z" fill="#171323"/>
-
         <circle cx="62" cy="31" r="3" fill="#fff"/>
 
-        <path d="
-            M34 53
-            L43 47
-            L48 55
-            L42 66
-            L35 76
-            Z"
-            fill="none"
-            stroke="#fff"
-            stroke-opacity=".45"
-            stroke-width="2"/>
+        <path d="M34 53 L43 47 L48 55 L42 66 L35 76 Z"
+            fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="2"/>
 
         <path d="M25 83h55v10H25z"/>
     `,
@@ -178,6 +127,7 @@ const pieceShapes = {
     `
 };
 
+// ВАЖНО: счётчик никогда не сбрасывается при перерисовке доски.
 let pieceId = 0;
 
 function createPieceSVG(color, type) {
@@ -220,7 +170,6 @@ function createPieceSVG(color, type) {
                         <feMergeNode in="blur"/>
                         <feMergeNode in="SourceGraphic"/>
                     </feMerge>
-
                 </filter>
             </defs>
 
@@ -257,7 +206,8 @@ function getSquare(row, col) {
 
 function renderBoard() {
     boardElement.innerHTML = "";
-    pieceId = 0;
+
+    // Не сбрасываем pieceId: каждый SVG получает уникальные ID.
 
     const position = game.board();
     const inCheck = game.in_check();
@@ -313,7 +263,6 @@ function renderBoard() {
 
                 square.appendChild(pieceElement);
 
-                // Красная подсветка короля при шахе и мате.
                 if (
                     piece.type === "k" &&
                     piece.color === checkedColor &&
@@ -1017,7 +966,6 @@ async function publishOnlineMove() {
 
     try {
         const history = game.history({ verbose: true });
-        const last = history[history.length - 1];
 
         await onlineRoomRef.update({
             fen: game.fen(),
