@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#080b1b">
+    <title>Infinity Chess — Модифицированные шахматы</title>
+    <link rel="stylesheet" href="custom.css">
+</head>
+<body>
+    <div class="background-glow glow-one"></div>
+    <div class="background-glow glow-two"></div>
+
+    <header class="header">
+        <a href="index.html" class="brand">
+            <img src="logo.png" alt="Infinity Chess" class="logo">
+        </a>
+        <a href="index.html" class="back-button">← На главную</a>
+    </header>
+
+    <main class="custom-main">
+        <div class="mode-label">
+            <span class="status-dot"></span>
+            INFINITY CHESS / CUSTOM MODE
+        </div>
+
+        <h1>Модифицированные<br><span>шахматы.</span></h1>
+
+        <p class="description">
+            Новые фигуры, необычные способности
+            и собственные правила.
+        </p>
+
+        <section class="mode-panel">
+            <div class="panel-label">ВЫБЕРИ ФОРМАТ ИГРЫ</div>
+
+            <div class="format-grid">
+                <button class="format-card" data-format="online">
+                    <span class="format-icon">♟</span>
+                    <strong>Онлайн 1 на 1</strong>
+                    <small>Сражение с другим игроком</small>
+                </button>
+
+                <button class="format-card" data-format="bot">
+                    <span class="format-icon">♞</span>
+                    <strong>Игра с ботом</strong>
+                    <small>Компьютерный соперник</small>
+                </button>
+
+                <button class="format-card" data-format="local">
+                    <span class="format-icon">♜</span>
+                    <strong>На одном устройстве</strong>
+                    <small>Два игрока за одним экраном</small>
+                </button>
+            </div>
+        </section>
+
+        <section class="pieces-panel">
+            <div class="panel-label">КАТАЛОГ НОВЫХ ФИГУР</div>
+
+            <div class="piece-card">
+                <div class="mimic-symbol">♟</div>
+
+                <div class="piece-info">
+                    <div class="piece-name">
+                        Мимик
+                        <span class="new-label">НОВАЯ ФИГУРА</span>
+                    </div>
+
+                    <p>
+                        Перенимает тип последней съеденной фигуры.
+                        Сохраняет голубое свечение.
+                    </p>
+
+                    <div class="piece-limit">
+                        Максимум: 1 Мимик на игрока
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <div class="coming-soon">
+            <span>∞</span>
+            <p>Подготовь свою армию к новым правилам.</p>
+        </div>
+    </main>
+
+    <script src="custom.js"></script>
+</body>
+</html>
