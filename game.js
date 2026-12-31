@@ -71,7 +71,6 @@ let currentNickname = "Игрок";
 let hostNickname = "";
 let guestNickname = "";
 
-// Код комнаты из ссылки
 const inviteRoomCode = new URLSearchParams(window.location.search)
     .get("room");
 
@@ -89,7 +88,6 @@ const pieceShapes = {
         <path d="M18 84h64v9H18z"/>
         <path d="M39 44h22" fill="none" stroke="#fff" stroke-width="2"/>
     `,
-
     q: `
         <path d="M22 29l13 13 15-27 15 27 13-13-6 34H28z"/>
         <circle cx="22" cy="24" r="6"/>
@@ -98,7 +96,6 @@ const pieceShapes = {
         <path d="M29 65h42l7 17H22z"/>
         <path d="M17 85h66v8H17z"/>
     `,
-
     r: `
         <path d="M22 14h14v14h9V14h10v14h9V14h14v25H22z"/>
         <path d="M29 43h42l-5 36H34z"/>
@@ -106,34 +103,28 @@ const pieceShapes = {
         <path d="M37 48v25M50 48v25M63 48v25"
             fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2"/>
     `,
-
     b: `
         <path d="M50 9c-13 12-18 24-10 35l-9 12h38l-9-12c8-11 3-23-10-35z"/>
         <path d="M40 23l20 27" fill="none" stroke="#fff" stroke-width="3"/>
         <path d="M31 61h38l7 19H24z"/>
         <path d="M19 84h62v9H19z"/>
     `,
-
     n: `
         <path d="
             M25 82 L27 69 L32 57 L29 46
             L22 36 L29 26 L39 17 L47 9
             L53 20 L65 23 L78 35 L75 45
             L67 51 L71 62 L79 82 Z"/>
-
         <path d="M39 17 L37 5 L49 14 L53 20 Z"/>
         <path d="M53 20 L58 7 L64 25 Z"/>
         <path d="M65 29 Q73 30 78 35 L75 45 L64 44 L57 38 Z"/>
         <path d="M30 47 Q42 37 54 42 L65 51 L56 61 L43 58 L36 73 L29 68 Z"/>
         <path d="M67 36l8 2-4 4z" fill="#171323"/>
         <circle cx="62" cy="31" r="3" fill="#fff"/>
-
         <path d="M34 53 L43 47 L48 55 L42 66 L35 76 Z"
             fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="2"/>
-
         <path d="M25 83h55v10H25z"/>
     `,
-
     p: `
         <circle cx="50" cy="27" r="15"/>
         <path d="M39 44h22l8 29H31z"/>
@@ -156,11 +147,9 @@ function createPieceSVG(color, type) {
              viewBox="0 0 100 100"
              aria-hidden="true"
              focusable="false">
-
             <defs>
                 <linearGradient id="${gradient}"
                     x1="0%" y1="0%" x2="100%" y2="100%">
-
                     ${isWhite ? `
                         <stop offset="0%" stop-color="#ffffff"/>
                         <stop offset="35%" stop-color="#e4edff"/>
@@ -172,14 +161,11 @@ function createPieceSVG(color, type) {
                         <stop offset="70%" stop-color="#352943"/>
                         <stop offset="100%" stop-color="#151020"/>
                     `}
-
                 </linearGradient>
 
                 <filter id="${glow}"
                     x="-60%" y="-60%" width="220%" height="220%">
-
                     <feGaussianBlur stdDeviation="2.5" result="blur"/>
-
                     <feMerge>
                         <feMergeNode in="blur"/>
                         <feMergeNode in="SourceGraphic"/>
@@ -193,9 +179,7 @@ function createPieceSVG(color, type) {
                stroke-linejoin="round"
                stroke-linecap="round"
                filter="url(#${glow})">
-
                 ${pieceShapes[type]}
-
             </g>
         </svg>
     `;
@@ -260,19 +244,17 @@ function showRoomInviteLink(code) {
     title.style.marginBottom = "10px";
 
     const linkRow = document.createElement("div");
-    linkRow.style.display = "flex";
-    linkRow.style.gap = "8px";
-    linkRow.style.width = "100%";
+    linkRow.className = "room-link-row";
 
     const linkInput = document.createElement("input");
     linkInput.type = "text";
     linkInput.value = inviteLink;
     linkInput.readOnly = true;
-    linkInput.style.flex = "1";
-    linkInput.style.minWidth = "0";
+    linkInput.className = "room-link-input";
 
     const copyButton = document.createElement("button");
     copyButton.type = "button";
+    copyButton.className = "copy-link-button";
     copyButton.textContent = "Копировать";
 
     copyButton.addEventListener("click", async () => {
@@ -284,8 +266,11 @@ function showRoomInviteLink(code) {
             linkInput.select();
 
             try {
-                document.execCommand("copy");
-                copyButton.textContent = "Скопировано!";
+                const copied = document.execCommand("copy");
+
+                copyButton.textContent = copied
+                    ? "Скопировано!"
+                    : "Выдели ссылку";
             } catch (copyError) {
                 copyButton.textContent = "Выдели ссылку";
             }
@@ -301,7 +286,7 @@ function showRoomInviteLink(code) {
 
     const codeText = document.createElement("div");
     codeText.textContent = "Код комнаты: " + code;
-    codeText.style.marginTop = "10px";
+    codeText.className = "room-code-text";
 
     roomInfo.appendChild(title);
     roomInfo.appendChild(linkRow);
@@ -389,7 +374,6 @@ function renderBoard() {
 
     for (let visualRow = 0; visualRow < 8; visualRow++) {
         for (let visualCol = 0; visualCol < 8; visualCol++) {
-
             const row = boardFlipped ? 7 - visualRow : visualRow;
             const col = boardFlipped ? 7 - visualCol : visualCol;
 
@@ -570,7 +554,6 @@ async function makeMove(from, to, promotion = "q") {
         if (!game.game_over()) {
             startClockIfNeeded();
         }
-
     } catch (error) {
         console.error("Ошибка хода:", error);
     }
@@ -931,7 +914,6 @@ function initializeFirebase() {
                     currentNickname
                 );
 
-                // Автоматическое подключение по ссылке-приглашению
                 if (
                     inviteRoomCode &&
                     /^[A-Z0-9]{6}$/i.test(inviteRoomCode) &&
