@@ -37,6 +37,7 @@ const resultDescription = $("resultDescription");
 const roomCodeInput = $("roomCodeInput");
 const roomInfo = $("roomInfo");
 const connectionLabel = $("connectionLabel");
+const shareRoomButton = $("shareRoomButton");
 
 const files = ["a", "b", "c", "d", "e", "f", "g", "h"];
 
@@ -305,6 +306,70 @@ function showRoomInviteLink(code) {
     roomInfo.appendChild(title);
     roomInfo.appendChild(linkRow);
     roomInfo.appendChild(codeText);
+}
+
+// ==========================================
+// ПОДЕЛИТЬСЯ ССЫЛКОЙ
+// ==========================================
+
+async function shareRoomInvite() {
+    const code = onlineRoomId;
+
+    if (!code) {
+        roomInfo.textContent =
+            "Сначала создай комнату или подключись к ней.";
+        return;
+    }
+
+    const inviteLink = getRoomInviteLink(code);
+
+    try {
+        if (navigator.share) {
+            await navigator.share({
+                title: "Infinity Chess — приглашение в партию",
+                text: "Присоединяйся ко мне в шахматной партии!",
+                url: inviteLink
+            });
+
+            return;
+        }
+
+        await navigator.clipboard.writeText(inviteLink);
+
+        shareRoomButton.textContent = "Ссылка скопирована!";
+
+    } catch (error) {
+        if (error.name === "AbortError") return;
+
+        try {
+            const temporaryInput = document.createElement("textarea");
+
+            temporaryInput.value = inviteLink;
+            temporaryInput.style.position = "fixed";
+            temporaryInput.style.opacity = "0";
+
+            document.body.appendChild(temporaryInput);
+            temporaryInput.select();
+
+            const copied = document.execCommand("copy");
+
+            temporaryInput.remove();
+
+            if (!copied) {
+                throw new Error("Не удалось скопировать ссылку");
+            }
+
+            shareRoomButton.textContent = "Ссылка скопирована!";
+
+        } catch (copyError) {
+            roomInfo.textContent =
+                "Не удалось скопировать ссылку: " + inviteLink;
+        }
+    }
+
+    setTimeout(() => {
+        shareRoomButton.textContent = "Поделиться ссылкой";
+    }, 2500);
 }
 
 // ==========================================
@@ -974,12 +1039,13 @@ async function createOnlineRoom() {
         await onlineRoomRef.set(roomData);
 
         onlineRoomId = code;
+        roomCodeInput.value = code;
+        shareRoomButton.disabled = false;
 
         listenToOnlineRoom();
 
         setupOverlay.classList.remove("visible");
 
-        // Показываем ссылку-приглашение
         showRoomInviteLink(code);
 
         connectionLabel.innerHTML = "<span></span> ОЖИДАНИЕ ИГРОКА";
@@ -1053,6 +1119,8 @@ async function joinOnlineRoom() {
 
         onlineRoomRef = ref;
         onlineRoomId = code;
+        roomCodeInput.value = code;
+        shareRoomButton.disabled = false;
 
         onlineColor = data.hostColor === "w" ? "b" : "w";
         chosenColor = onlineColor;
@@ -1109,6 +1177,8 @@ $("createRoomButton").addEventListener("click", async () => {
 });
 
 $("joinRoomButton").addEventListener("click", joinOnlineRoom);
+
+shareRoomButton.addEventListener("click", shareRoomInvite);
 
 // ==========================================
 // СИНХРОНИЗАЦИЯ КОМНАТЫ
@@ -1239,6 +1309,10 @@ function leaveOnlineRoom() {
 
     hostNickname = "";
     guestNickname = "";
+
+    if (shareRoomButton) {
+        shareRoomButton.disabled = true;
+    }
 }
 
 // ==========================================
