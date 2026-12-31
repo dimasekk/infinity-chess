@@ -70,6 +70,12 @@ let currentNickname = "Игрок";
 let hostNickname = "";
 let guestNickname = "";
 
+// Код комнаты из ссылки
+const inviteRoomCode = new URLSearchParams(window.location.search)
+    .get("room");
+
+let autoJoinStarted = false;
+
 // ==========================================
 // ФИГУРЫ
 // ==========================================
@@ -228,6 +234,77 @@ function updateOnlinePlayerNames(hostColor, hostName, guestName) {
         whitePlayerName.textContent =
             guestNickname || "Ожидание игрока";
     }
+}
+
+// ==========================================
+// ССЫЛКА-ПРИГЛАШЕНИЕ
+// ==========================================
+
+function getRoomInviteLink(code) {
+    const url = new URL(window.location.href);
+
+    url.search = "";
+    url.searchParams.set("room", code);
+
+    return url.toString();
+}
+
+function showRoomInviteLink(code) {
+    const inviteLink = getRoomInviteLink(code);
+
+    roomInfo.innerHTML = "";
+
+    const title = document.createElement("div");
+    title.textContent = "Комната создана! Отправь другу ссылку:";
+    title.style.marginBottom = "10px";
+
+    const linkRow = document.createElement("div");
+    linkRow.style.display = "flex";
+    linkRow.style.gap = "8px";
+    linkRow.style.width = "100%";
+
+    const linkInput = document.createElement("input");
+    linkInput.type = "text";
+    linkInput.value = inviteLink;
+    linkInput.readOnly = true;
+    linkInput.style.flex = "1";
+    linkInput.style.minWidth = "0";
+
+    const copyButton = document.createElement("button");
+    copyButton.type = "button";
+    copyButton.textContent = "Копировать";
+
+    copyButton.addEventListener("click", async () => {
+        try {
+            await navigator.clipboard.writeText(inviteLink);
+            copyButton.textContent = "Скопировано!";
+        } catch (error) {
+            linkInput.focus();
+            linkInput.select();
+
+            try {
+                document.execCommand("copy");
+                copyButton.textContent = "Скопировано!";
+            } catch (copyError) {
+                copyButton.textContent = "Выдели ссылку";
+            }
+        }
+
+        setTimeout(() => {
+            copyButton.textContent = "Копировать";
+        }, 2000);
+    });
+
+    linkRow.appendChild(linkInput);
+    linkRow.appendChild(copyButton);
+
+    const codeText = document.createElement("div");
+    codeText.textContent = "Код комнаты: " + code;
+    codeText.style.marginTop = "10px";
+
+    roomInfo.appendChild(title);
+    roomInfo.appendChild(linkRow);
+    roomInfo.appendChild(codeText);
 }
 
 // ==========================================
@@ -788,6 +865,25 @@ function initializeFirebase() {
                     "Ник:",
                     currentNickname
                 );
+
+                // Автоматическое подключение по ссылке-приглашению
+                if (
+                    inviteRoomCode &&
+                    /^[A-Z0-9]{6}$/i.test(inviteRoomCode) &&
+                    !autoJoinStarted
+                ) {
+                    autoJoinStarted = true;
+
+                    const normalizedCode = inviteRoomCode.toUpperCase();
+
+                    roomCodeInput.value = normalizedCode;
+                    setupOverlay.classList.add("visible");
+
+                    roomInfo.textContent =
+                        "Подключаемся к комнате " + normalizedCode + "...";
+
+                    await joinOnlineRoom();
+                }
             })
             .catch(error => {
                 console.error("Ошибка авторизации или загрузки профиля:", error);
@@ -883,14 +979,14 @@ async function createOnlineRoom() {
 
         setupOverlay.classList.remove("visible");
 
-        roomInfo.textContent = "Код комнаты: " + code;
-        roomCodeInput.value = code;
+        // Показываем ссылку-приглашение
+        showRoomInviteLink(code);
 
         connectionLabel.innerHTML = "<span></span> ОЖИДАНИЕ ИГРОКА";
 
         statusElement.textContent = "Комната создана";
         descriptionElement.textContent =
-            "Отправь другу код комнаты: " + code;
+            "Отправь другу ссылку-приглашение.";
 
         updateOnlinePlayerNames(
             onlineColor,
@@ -1040,7 +1136,7 @@ function listenToOnlineRoom() {
             connectionLabel.innerHTML = "<span></span> ОЖИДАНИЕ ИГРОКА";
             statusElement.textContent = "Ожидание соперника";
             descriptionElement.textContent =
-                "Отправь код комнаты другу: " + onlineRoomId;
+                "Отправь другу ссылку-приглашение.";
             return;
         }
 
