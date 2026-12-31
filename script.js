@@ -25,9 +25,13 @@ function selectMode(mode) {
         return;
     }
 
+    if (mode === "custom") {
+        window.location.href = "custom.html";
+        return;
+    }
+
     const messages = {
-        bot: "Режим игры с ботом скоро появится!",
-        custom: "Конструктор модификаций скоро появится!"
+        bot: "Режим игры с ботом скоро появится!"
     };
 
     showToast(messages[mode] || "Режим скоро появится!");
