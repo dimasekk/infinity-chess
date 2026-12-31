@@ -716,7 +716,7 @@ function finishGame(title, description) {
 // ==========================================
 
 const firebaseConfig = {
-    apiKey: "AIzaSyCWShijh4xvTJLi40slPrq4uyKiqLK6wo",
+    apiKey: "AIzaSyBNJN9q6qwc1JEwAqDlBg_3U8HUwp-Y7IA",
     authDomain: "infinity-chess-fea22.firebaseapp.com",
     projectId: "infinity-chess-fea22",
     storageBucket: "infinity-chess-fea22.firebasestorage.app",
