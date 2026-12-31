@@ -71,6 +71,9 @@ let currentNickname = "Игрок";
 let hostNickname = "";
 let guestNickname = "";
 
+let colorChoiceOverlay = null;
+let colorChoiceInProgress = false;
+
 const inviteRoomCode = new URLSearchParams(window.location.search)
     .get("room");
 
@@ -210,14 +213,215 @@ function updateOnlinePlayerNames(hostColor, hostName, guestName) {
     hostNickname = cleanNickname(hostName);
     guestNickname = guestName ? cleanNickname(guestName) : "";
 
+    if (!guestNickname) {
+        whitePlayerName.textContent = hostNickname;
+        blackPlayerName.textContent = "Ожидание игрока";
+        return;
+    }
+
     if (hostColor === "w") {
         whitePlayerName.textContent = hostNickname;
-        blackPlayerName.textContent =
-            guestNickname || "Ожидание игрока";
+        blackPlayerName.textContent = guestNickname;
     } else {
         blackPlayerName.textContent = hostNickname;
-        whitePlayerName.textContent =
-            guestNickname || "Ожидание игрока";
+        whitePlayerName.textContent = guestNickname;
+    }
+}
+
+function updateLocalPlayerNames() {
+    whitePlayerName.textContent = "Игрок 1";
+    blackPlayerName.textContent = "Игрок 2";
+}
+
+// ==========================================
+// ВЫБОР ЦВЕТА ПОСЛЕ ПОДКЛЮЧЕНИЯ
+// ==========================================
+
+function createColorChoiceOverlay() {
+    if (colorChoiceOverlay) return colorChoiceOverlay;
+
+    const overlay = document.createElement("div");
+
+    overlay.id = "onlineColorChoiceOverlay";
+
+    overlay.style.cssText = `
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background: rgba(5, 7, 18, 0.88);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+    `;
+
+    const panel = document.createElement("div");
+
+    panel.style.cssText = `
+        width: 100%;
+        max-width: 390px;
+        padding: 28px 22px;
+        text-align: center;
+        color: #edf0ff;
+        background: #11152b;
+        border: 1px solid rgba(167, 139, 250, 0.3);
+        border-radius: 20px;
+        box-shadow: 0 20px 70px rgba(0, 0, 0, 0.45);
+    `;
+
+    const title = document.createElement("h2");
+    title.textContent = "Выбери свой цвет";
+
+    title.style.cssText = `
+        margin: 0 0 9px;
+        font-size: 23px;
+        font-weight: 800;
+    `;
+
+    const subtitle = document.createElement("p");
+    subtitle.textContent =
+        "Соперник уже подключился. Выбери, за кого будешь играть.";
+
+    subtitle.style.cssText = `
+        margin: 0 0 23px;
+        color: #9299b8;
+        font-size: 13px;
+        line-height: 1.5;
+    `;
+
+    const buttons = document.createElement("div");
+
+    buttons.style.cssText = `
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+    `;
+
+    const whiteButton = document.createElement("button");
+    whiteButton.type = "button";
+    whiteButton.textContent = "♔  Белые";
+
+    whiteButton.style.cssText = `
+        min-height: 58px;
+        border: 1px solid rgba(255,255,255,0.65);
+        border-radius: 12px;
+        color: #171323;
+        background: linear-gradient(135deg, #ffffff, #cbd9f4);
+        font-size: 15px;
+        font-weight: 800;
+        cursor: pointer;
+    `;
+
+    const blackButton = document.createElement("button");
+    blackButton.type = "button";
+    blackButton.textContent = "♚  Чёрные";
+
+    blackButton.style.cssText = `
+        min-height: 58px;
+        border: 1px solid rgba(192,161,255,0.55);
+        border-radius: 12px;
+        color: #ffffff;
+        background: linear-gradient(135deg, #443653, #171323);
+        font-size: 15px;
+        font-weight: 800;
+        cursor: pointer;
+    `;
+
+    const note = document.createElement("p");
+    note.textContent = "После выбора начнётся партия.";
+
+    note.style.cssText = `
+        margin: 19px 0 0;
+        color: #9299b8;
+        font-size: 12px;
+    `;
+
+    whiteButton.addEventListener("click", () => {
+        selectOnlineColor("w");
+    });
+
+    blackButton.addEventListener("click", () => {
+        selectOnlineColor("b");
+    });
+
+    buttons.appendChild(whiteButton);
+    buttons.appendChild(blackButton);
+
+    panel.appendChild(title);
+    panel.appendChild(subtitle);
+    panel.appendChild(buttons);
+    panel.appendChild(note);
+
+    overlay.appendChild(panel);
+    document.body.appendChild(overlay);
+
+    colorChoiceOverlay = overlay;
+
+    return overlay;
+}
+
+function showColorChoice() {
+    if (colorChoiceInProgress || onlineColor) return;
+
+    const overlay = createColorChoiceOverlay();
+
+    overlay.style.display = "flex";
+}
+
+function hideColorChoice() {
+    if (colorChoiceOverlay) {
+        colorChoiceOverlay.style.display = "none";
+    }
+}
+
+async function selectOnlineColor(color) {
+    if (
+        colorChoiceInProgress ||
+        !onlineRoomRef ||
+        !onlineUser ||
+        color !== "w" && color !== "b"
+    ) {
+        return;
+    }
+
+    colorChoiceInProgress = true;
+
+    const buttons = colorChoiceOverlay
+        ? colorChoiceOverlay.querySelectorAll("button")
+        : [];
+
+    buttons.forEach(button => {
+        button.disabled = true;
+        button.style.opacity = "0.55";
+        button.style.cursor = "wait";
+    });
+
+    try {
+        await onlineRoomRef.update({
+            hostColor: color,
+            status: "playing",
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+
+        chosenColor = color;
+
+    } catch (error) {
+        console.error("Не удалось выбрать цвет:", error);
+
+        alert(
+            "Не удалось сохранить выбор цвета. Проверь соединение и попробуй снова."
+        );
+
+        buttons.forEach(button => {
+            button.disabled = false;
+            button.style.opacity = "1";
+            button.style.cursor = "pointer";
+        });
+
+    } finally {
+        colorChoiceInProgress = false;
     }
 }
 
@@ -460,11 +664,15 @@ function renderBoard() {
 // ==========================================
 
 function handleSquareClick(squareName) {
-    if (game.game_over() || pendingPromotion || gameFinished) return;
+    if (gameFinished || pendingPromotion) return;
 
-    if (gameMode === "online" && game.turn() !== onlineColor) {
-        return;
+    if (gameMode === "online") {
+        if (!onlineColor || game.turn() !== onlineColor) {
+            return;
+        }
     }
+
+    if (game.game_over()) return;
 
     const piece = game.get(squareName);
 
@@ -522,7 +730,9 @@ function selectPiece(squareName) {
 async function makeMove(from, to, promotion = "q") {
     if (gameFinished || onlineBusy) return;
 
-    if (gameMode === "online" && game.turn() !== onlineColor) return;
+    if (gameMode === "online") {
+        if (!onlineColor || game.turn() !== onlineColor) return;
+    }
 
     try {
         const move = game.move({
@@ -695,16 +905,14 @@ function startLocalGame() {
 
     resetClocks();
 
-    whitePlayerName.textContent =
-        chosenColor === "w" ? "Игрок 1" : "Игрок 2";
-
-    blackPlayerName.textContent =
-        chosenColor === "b" ? "Игрок 1" : "Игрок 2";
+    updateLocalPlayerNames();
 
     connectionLabel.innerHTML = "<span></span> ЛОКАЛЬНАЯ ИГРА";
 
     setupOverlay.classList.remove("visible");
     resultOverlay.classList.remove("visible");
+
+    hideColorChoice();
 
     renderBoard();
     updateGameInfo();
@@ -758,8 +966,15 @@ function updateClockDisplay() {
     whiteClock.textContent = formatTime(whiteTime);
     blackClock.textContent = formatTime(blackTime);
 
-    whiteClock.classList.toggle("low-time", whiteTime <= 30 && initialTime > 0);
-    blackClock.classList.toggle("low-time", blackTime <= 30 && initialTime > 0);
+    whiteClock.classList.toggle(
+        "low-time",
+        whiteTime <= 30 && initialTime > 0
+    );
+
+    blackClock.classList.toggle(
+        "low-time",
+        blackTime <= 30 && initialTime > 0
+    );
 }
 
 function stopClock() {
@@ -772,7 +987,14 @@ function stopClock() {
 }
 
 function startClockIfNeeded() {
-    if (initialTime === 0 || gameFinished || clockRunning) return;
+    if (
+        initialTime === 0 ||
+        gameFinished ||
+        clockRunning ||
+        gameMode === "online" && !onlineColor
+    ) {
+        return;
+    }
 
     clockRunning = true;
     lastClockUpdate = Date.now();
@@ -934,6 +1156,7 @@ function initializeFirebase() {
             })
             .catch(error => {
                 console.error("Ошибка авторизации или загрузки профиля:", error);
+
                 setupError.textContent =
                     "Не удалось подключиться к профилю Firebase.";
             });
@@ -970,11 +1193,14 @@ async function createOnlineRoom() {
     }
 
     try {
+        leaveOnlineRoom();
+
         const code = generateRoomCode();
 
-        onlineColor = chosenColor;
+        // До подключения соперника цвет ещё не выбирается.
+        onlineColor = null;
         gameMode = "online";
-        boardFlipped = onlineColor === "b";
+        boardFlipped = false;
 
         hostNickname = currentNickname;
         guestNickname = "";
@@ -984,6 +1210,7 @@ async function createOnlineRoom() {
         selectedSquare = null;
         possibleMoves = [];
         lastMove = null;
+        pendingPromotion = null;
         gameFinished = false;
 
         resetClocks();
@@ -998,7 +1225,8 @@ async function createOnlineRoom() {
             hostName: currentNickname,
             guestName: "",
 
-            hostColor: onlineColor,
+            // Временное значение. Реальный цвет выберется после подключения.
+            hostColor: "w",
 
             fen: game.fen(),
             moves: [],
@@ -1016,8 +1244,6 @@ async function createOnlineRoom() {
 
         onlineRoomRef = db.collection("games").doc(code);
 
-        console.log("Создаём комнату:", roomData);
-
         await onlineRoomRef.set(roomData);
 
         onlineRoomId = code;
@@ -1027,6 +1253,7 @@ async function createOnlineRoom() {
         listenToOnlineRoom();
 
         setupOverlay.classList.remove("visible");
+        hideColorChoice();
 
         showRoomInviteLink(code);
 
@@ -1036,11 +1263,8 @@ async function createOnlineRoom() {
         descriptionElement.textContent =
             "Отправь другу ссылку-приглашение.";
 
-        updateOnlinePlayerNames(
-            onlineColor,
-            currentNickname,
-            ""
-        );
+        whitePlayerName.textContent = currentNickname;
+        blackPlayerName.textContent = "Ожидание игрока";
 
         renderBoard();
         updateGameInfo();
@@ -1095,7 +1319,7 @@ async function joinOnlineRoom() {
         await ref.update({
             guest: onlineUser.uid,
             guestName: currentNickname,
-            status: "playing",
+            status: "choosing",
             updatedAt: firebase.firestore.FieldValue.serverTimestamp()
         });
 
@@ -1104,11 +1328,11 @@ async function joinOnlineRoom() {
         roomCodeInput.value = code;
         shareRoomButton.disabled = false;
 
-        onlineColor = data.hostColor === "w" ? "b" : "w";
-        chosenColor = onlineColor;
+        onlineColor = null;
+        chosenColor = "w";
 
         gameMode = "online";
-        boardFlipped = onlineColor === "b";
+        boardFlipped = false;
 
         hostNickname = cleanNickname(data.hostName);
         guestNickname = currentNickname;
@@ -1122,26 +1346,31 @@ async function joinOnlineRoom() {
         selectedSquare = null;
         possibleMoves = [];
         lastMove = null;
+        pendingPromotion = null;
         gameFinished = false;
+
+        stopClock();
+        hideColorChoice();
 
         setupOverlay.classList.remove("visible");
 
-        roomInfo.textContent = "Ты подключился к комнате " + code;
-        connectionLabel.innerHTML = "<span></span> ОНЛАЙН";
+        roomInfo.textContent =
+            "Ты подключился к комнате " + code +
+            ". Ожидаем, пока создатель выберет цвет.";
 
-        updateOnlinePlayerNames(
-            data.hostColor,
-            hostNickname,
-            guestNickname
-        );
+        connectionLabel.innerHTML = "<span></span> ВЫБОР ЦВЕТА";
+
+        statusElement.textContent = "Выбор цвета";
+        descriptionElement.textContent =
+            "Ожидаем, пока соперник выберет сторону.";
+
+        whitePlayerName.textContent = "Ожидание выбора";
+        blackPlayerName.textContent = "Ожидание выбора";
 
         listenToOnlineRoom();
 
         renderBoard();
-        updateGameInfo();
         updateClockDisplay();
-
-        startClockIfNeeded();
 
     } catch (error) {
         console.error("Ошибка подключения к комнате:", error);
@@ -1178,36 +1407,89 @@ function listenToOnlineRoom() {
 
         const data = snapshot.data();
 
-        updateOnlinePlayerNames(
-            data.hostColor,
-            data.hostName,
-            data.guestName
-        );
+        hostNickname = cleanNickname(data.hostName);
+        guestNickname = data.guestName
+            ? cleanNickname(data.guestName)
+            : "";
 
+        // Ожидание второго игрока.
         if (data.status === "waiting") {
+            onlineColor = null;
+
+            hideColorChoice();
+
             connectionLabel.innerHTML = "<span></span> ОЖИДАНИЕ ИГРОКА";
+
             statusElement.textContent = "Ожидание соперника";
             descriptionElement.textContent =
                 "Отправь другу ссылку-приглашение.";
+
+            whitePlayerName.textContent = hostNickname;
+            blackPlayerName.textContent = "Ожидание игрока";
+
             return;
         }
 
-        if (data.status === "playing") {
-            connectionLabel.innerHTML = "<span></span> ОНЛАЙН";
+        // Оба игрока подключились — создатель выбирает цвет.
+        if (data.status === "choosing") {
+            onlineColor = null;
+            stopClock();
+
+            connectionLabel.innerHTML = "<span></span> ВЫБОР ЦВЕТА";
+
+            statusElement.textContent = "Выбор цвета";
+            descriptionElement.textContent =
+                "Ожидаем, пока создатель комнаты выберет сторону.";
+
+            whitePlayerName.textContent = "Ожидание выбора";
+            blackPlayerName.textContent = "Ожидание выбора";
+
+            if (onlineUser.uid === data.host) {
+                showColorChoice();
+
+                descriptionElement.textContent =
+                    "Выбери, за какой цвет будешь играть.";
+            } else {
+                hideColorChoice();
+            }
+
+            return;
         }
 
-        if (data.fen && data.fen !== game.fen()) {
-            applyingRemoteMove = true;
+        // Цвет выбран — запускаем партию на обоих устройствах.
+        if (data.status === "playing" || data.status === "finished") {
+            hideColorChoice();
 
-            game.load(data.fen);
+            onlineColor = onlineUser.uid === data.host
+                ? data.hostColor
+                : data.hostColor === "w" ? "b" : "w";
 
-            selectedSquare = null;
-            possibleMoves = [];
-            pendingPromotion = null;
+            chosenColor = onlineColor;
+            boardFlipped = onlineColor === "b";
 
-            lastMove = data.moves && data.moves.length
-                ? data.moves[data.moves.length - 1]
-                : null;
+            updateOnlinePlayerNames(
+                data.hostColor,
+                data.hostName,
+                data.guestName
+            );
+
+            connectionLabel.innerHTML = "<span></span> ОНЛАЙН";
+
+            if (data.fen && data.fen !== game.fen()) {
+                applyingRemoteMove = true;
+
+                game.load(data.fen);
+
+                selectedSquare = null;
+                possibleMoves = [];
+                pendingPromotion = null;
+
+                lastMove = data.moves && data.moves.length
+                    ? data.moves[data.moves.length - 1]
+                    : null;
+
+                applyingRemoteMove = false;
+            }
 
             if (typeof data.whiteTime === "number") {
                 whiteTime = data.whiteTime;
@@ -1221,21 +1503,30 @@ function listenToOnlineRoom() {
             updateGameInfo();
             updateClockDisplay();
 
-            applyingRemoteMove = false;
-        }
+            if (data.status === "finished" && !gameFinished) {
+                gameFinished = true;
+                stopClock();
 
-        if (data.status === "finished" && !gameFinished) {
-            gameFinished = true;
-            stopClock();
+                resultTitle.textContent =
+                    data.result || "Партия завершена";
 
-            resultTitle.textContent = data.result || "Партия завершена";
-            resultDescription.textContent = "Онлайн-партия завершена.";
-            resultOverlay.classList.add("visible");
+                resultDescription.textContent =
+                    "Онлайн-партия завершена.";
+
+                resultOverlay.classList.add("visible");
+
+            } else if (data.status === "playing") {
+                if (!gameFinished && game.history().length > 0) {
+                    startClockIfNeeded();
+                }
+            }
         }
 
     }, error => {
         console.error("Ошибка синхронизации:", error);
-        roomInfo.textContent = "Потеряно соединение с комнатой.";
+
+        roomInfo.textContent =
+            "Потеряно соединение с комнатой.";
     });
 }
 
@@ -1284,13 +1575,18 @@ function leaveOnlineRoom() {
         onlineUnsubscribe = null;
     }
 
+    hideColorChoice();
+
     onlineRoomRef = null;
     onlineRoomId = null;
     onlineColor = null;
     onlineBusy = false;
+    colorChoiceInProgress = false;
 
     hostNickname = "";
     guestNickname = "";
+
+    stopClock();
 
     if (shareRoomButton) {
         shareRoomButton.disabled = true;
