@@ -103,7 +103,8 @@ const pieceShapes = {
     `
 };
 
-// Сохранена оригинальная форма, градиенты и обводка фигур.
+// Оригинальная отрисовка фигур из game.js.
+// Для Мимика добавляется только голубое свечение.
 function createPieceSVG(color, type, isMimic = false) {
     const isWhite = color === "w";
     const id = "piece-" + (++pieceId);
@@ -113,7 +114,7 @@ function createPieceSVG(color, type, isMimic = false) {
 
     return `
         <svg
-            class="piece-svg ${isWhite ? "piece-white" : "piece-black"} ${isMimic ? "mimic-piece" : ""}"
+            class="piece-svg ${isWhite ? "piece-white" : "piece-black"}"
             viewBox="0 0 100 100"
             aria-hidden="true"
             focusable="false"
@@ -121,7 +122,9 @@ function createPieceSVG(color, type, isMimic = false) {
                 width: 84%;
                 height: 84%;
                 overflow: visible;
-                ${isMimic ? "filter: drop-shadow(0 0 5px rgba(84,217,255,.9)) drop-shadow(0 0 11px rgba(84,217,255,.45));" : ""}
+                ${isMimic
+                    ? "filter: drop-shadow(0 0 5px rgba(84,217,255,.9)) drop-shadow(0 0 11px rgba(84,217,255,.45));"
+                    : ""}
             "
         >
             <defs>
@@ -163,7 +166,7 @@ function createPieceSVG(color, type, isMimic = false) {
 }
 
 // ==========================================
-// ЗАПОЛНЕНИЕ КАРТОЧЕК МИМИКА
+// КАРТОЧКИ МИМИКА
 // ==========================================
 
 function renderMimicIcons() {
@@ -221,7 +224,6 @@ function startPreparation() {
 
     preparationSection.classList.remove("hidden");
 
-    renderMimicIcons();
     beginPlayerSelection();
 
     preparationSection.scrollIntoView({
@@ -231,7 +233,7 @@ function startPreparation() {
 }
 
 // ==========================================
-// СОЗДАНИЕ ШАХМАТНОЙ ДОСКИ
+// НАЧАЛЬНАЯ РАССТАНОВКА
 // ==========================================
 
 const initialBoard = [
@@ -247,10 +249,12 @@ const initialBoard = [
 
 function getSquareName(row, col) {
     const files = ["a", "b", "c", "d", "e", "f", "g", "h"];
-    const rank = 8 - row;
-
-    return files[col] + rank;
+    return files[col] + (8 - row);
 }
+
+// ==========================================
+// ОТРИСОВКА ДОСКИ
+// ==========================================
 
 function renderBoard() {
     boardElement.innerHTML = "";
@@ -267,7 +271,7 @@ function renderBoard() {
     boardElement.style.boxShadow = "0 15px 45px rgba(0,0,0,.3)";
 
     const choice = playerChoices[currentPlayer];
-    const ownRow = currentPlayer === 0 ? 6 : 1;
+    const ownPawnRow = currentPlayer === 0 ? 6 : 1;
 
     for (let row = 0; row < 8; row++) {
         for (let col = 0; col < 8; col++) {
@@ -284,42 +288,32 @@ function renderBoard() {
             cell.style.display = "flex";
             cell.style.alignItems = "center";
             cell.style.justifyContent = "center";
+            cell.style.aspectRatio = "1 / 1";
             cell.style.minWidth = "0";
             cell.style.minHeight = "0";
             cell.style.padding = "0";
             cell.style.border = "none";
             cell.style.cursor = "default";
-            cell.style.background = isLight
-                ? "#aebbd2"
-                : "#343b5c";
+            cell.style.background = isLight ? "#aebbd2" : "#343b5c";
             cell.style.transition = "background .15s, box-shadow .15s";
 
             const type = initialBoard[row][col];
 
             if (type) {
-                let color;
+                const color = row <= 1 ? "b" : "w";
 
-                if (row <= 1) {
-                    color = "b";
-                } else {
-                    color = "w";
-                }
-
-                const isOwnPawn =
+                const isSelectedPawn =
                     type === "p" &&
-                    row === ownRow;
-
-                const isSelected =
-                    choice.square === squareName &&
+                    row === ownPawnRow &&
                     choice.mimic &&
-                    isOwnPawn;
+                    choice.square === squareName;
 
                 const piece = document.createElement("div");
 
                 piece.innerHTML = createPieceSVG(
                     color,
                     type,
-                    isSelected
+                    isSelectedPawn
                 );
 
                 piece.style.display = "flex";
@@ -332,9 +326,8 @@ function renderBoard() {
                 cell.appendChild(piece);
             }
 
-            const isOwnPawnSquare = row === ownRow;
-
-            if (isOwnPawnSquare) {
+            // Игрок может нажимать только на свои пешки.
+            if (row === ownPawnRow) {
                 cell.style.cursor = "pointer";
 
                 cell.addEventListener("mouseenter", () => {
@@ -351,6 +344,7 @@ function renderBoard() {
                 if (choice.square === squareName && choice.mimic) {
                     cell.style.boxShadow =
                         "inset 0 0 0 3px #54d9ff";
+
                     cell.style.background = isLight
                         ? "#91c8d8"
                         : "#28617a";
@@ -384,6 +378,10 @@ function selectPawn(square) {
     renderBoard();
 }
 
+// ==========================================
+// ИНФОРМАЦИЯ О ДОСКЕ
+// ==========================================
+
 function updateBoardLabels() {
     boardPlayerLabel.textContent =
         currentPlayer === 0 ? "БЕЛЫЕ" : "ЧЁРНЫЕ";
@@ -400,7 +398,7 @@ function updateBoardLabels() {
 }
 
 // ==========================================
-// ВЫБОР ИГРОКА
+// НАЧАЛО ВЫБОРА ИГРОКА
 // ==========================================
 
 function beginPlayerSelection() {
@@ -425,7 +423,6 @@ function beginPlayerSelection() {
 
     timerInterval = setInterval(() => {
         remainingTime--;
-
         updateTimer();
 
         if (remainingTime <= 0) {
@@ -441,8 +438,11 @@ function beginPlayerSelection() {
 function updateTimer() {
     const seconds = Math.max(0, remainingTime);
 
+    const minutesPart = Math.floor(seconds / 60);
+    const secondsPart = seconds % 60;
+
     timerElement.textContent =
-        `00:${String(seconds).padStart(2, "0")}`;
+        `${String(minutesPart).padStart(2, "0")}:${String(secondsPart).padStart(2, "0")}`;
 
     timerProgress.style.width =
         `${(seconds / 60) * 100}%`;
@@ -496,9 +496,7 @@ function updateSelection() {
 // ЗАВЕРШЕНИЕ ВЫБОРА
 // ==========================================
 
-finishSelection.addEventListener("click", () => {
-    finishPlayerSelection();
-});
+finishSelection.addEventListener("click", finishPlayerSelection);
 
 function finishPlayerSelection() {
     clearInterval(timerInterval);
@@ -564,11 +562,8 @@ function getArmyDescription(playerIndex) {
 function showRevealedArmies() {
     revealSection.classList.remove("hidden");
 
-    $("playerOneArmy").textContent =
-        getArmyDescription(0);
-
-    $("playerTwoArmy").textContent =
-        getArmyDescription(1);
+    $("playerOneArmy").textContent = getArmyDescription(0);
+    $("playerTwoArmy").textContent = getArmyDescription(1);
 
     revealSection.scrollIntoView({
         behavior: "smooth",
