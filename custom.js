@@ -1,7 +1,9 @@
+
 "use strict";
 
 // ==========================================
 // INFINITY CHESS — CUSTOM MODE
+// FIX: MIMIC TRANSFORMATION
 // ==========================================
 
 const $ = id => document.getElementById(id);
@@ -1025,35 +1027,6 @@ document.querySelectorAll(".time-option").forEach(button=>{
     });
 });
 
-// ==========================================
-// МЕХАНИКА МИМИКА
-// ==========================================
-
-// Приводит фигуру на доске к сохранённому типу мимика.
-// Это важно при получении хода соперника в онлайн-партии.
-function restoreMimicPieces() {
-    if (!chess) return;
-
-    for (const color of ["w","b"]) {
-        const square = mimicSquares[color];
-        const type = mimicTypes[color];
-
-        if (!square || !type) continue;
-
-        const piece = chess.get(square);
-
-        if (!piece || piece.color!==color) continue;
-
-        if (piece.type!==type) {
-            chess.remove(square);
-            chess.put({
-                type,
-                color
-            },square);
-        }
-    }
-}
-
 function startLocalGame() {
     if (typeof Chess==="undefined") {
         showMessage("Не загрузилась шахматная библиотека.");
@@ -1172,6 +1145,49 @@ function startOnlineGameFromRoom(d) {
         behavior:"smooth",
         block:"start"
     });
+}
+
+// ==========================================
+// ВОССТАНОВЛЕНИЕ ТИПА МИМИКА
+// ==========================================
+
+function restoreMimicPieces() {
+    if (!chess) return;
+
+    for (const color of ["w","b"]) {
+        const square = mimicSquares[color];
+
+        if (!square) {
+            mimicTypes[color] = null;
+            continue;
+        }
+
+        const piece = chess.get(square);
+
+        if (!piece || piece.color!==color) {
+            mimicSquares[color] = null;
+            mimicTypes[color] = null;
+            continue;
+        }
+
+        const savedType = mimicTypes[color];
+        const allowedTypes = ["p","n","b","r","q"];
+
+        const correctType =
+            allowedTypes.includes(savedType)
+                ? savedType
+                : piece.type;
+
+        mimicTypes[color] = correctType;
+
+        if (piece.type!==correctType) {
+            chess.remove(square);
+            chess.put({
+                type:correctType,
+                color
+            },square);
+        }
+    }
 }
 
 // ==========================================
@@ -1507,48 +1523,67 @@ async function makeCustomMove(from,to) {
 
     const animationData = captureMoveAnimation(from,to);
 
-    const currentMimicType = movingMimic
+    const movingMimicType = movingMimic
         ? (mimicTypes[moving.color] || moving.type)
         : null;
 
+    const reachesLastRank =
+        moving.type==="p" &&
+        to[1]===(moving.color==="w" ? "8" : "1");
+
+    // ВАЖНО:
+    // chess.js требует promotion даже для Мимика,
+    // если пешка приходит на последнюю горизонталь.
+    // Ставим временно ферзя, а затем заменяем его
+    // на нужную фигуру после обработки взятия.
     const result = chess.move({
         from,
         to,
-        promotion:"q"
+        ...(reachesLastRank ? {promotion:"q"} : {})
     });
 
     if (!result) return;
 
     lastMove = {from,to};
-    moveHistory.push(result.san);
 
-    // Мимик меняет тип только при взятии.
-    // Если он не взял фигуру, сохраняет предыдущий тип.
+    let san = result.san;
+
+    if (movingMimic && result.captured && reachesLastRank) {
+        san = san.replace(/=Q(?=[+#]?$)/,"");
+    }
+
+    moveHistory.push(san);
+
+    // МИМИК:
+    // При взятии копирует тип съеденной фигуры.
+    // Если дошёл до последней горизонтали без взятия,
+    // превращается в ферзя по обычным правилам.
+    // В остальных случаях сохраняет текущий тип.
     if (movingMimic) {
-        const nextType = result.captured || currentMimicType;
+        let nextType;
+
+        if (result.captured) {
+            nextType = result.captured;
+        } else if (reachesLastRank) {
+            nextType = "q";
+        } else {
+            nextType = movingMimicType || moving.type;
+        }
 
         mimicSquares[moving.color] = to;
         mimicTypes[moving.color] = nextType;
 
-        const landedPiece = chess.get(to);
-
-        if (landedPiece && landedPiece.type!==nextType) {
-            chess.remove(to);
-            chess.put({
-                type:nextType,
-                color:moving.color
-            },to);
-        }
+        chess.remove(to);
+        chess.put({
+            type:nextType,
+            color:moving.color
+        },to);
     }
 
-    // Если мимика съели, удаляем его данные.
     if (capturedMimic) {
         mimicSquares[target.color] = null;
         mimicTypes[target.color] = null;
     }
-
-    // Проверяем, что тип мимика совпадает с сохранённым типом.
-    restoreMimicPieces();
 
     selectedGameSquare = null;
 
@@ -1628,7 +1663,9 @@ function applyRemoteState(d) {
             b:mimicSquares.b ? "p" : null
         };
 
-        // После загрузки позиции восстанавливаем фактический тип мимика.
+        // Восстанавливаем фигуру по метаданным Мимика.
+        // Это не позволяет FEN с устаревшим типом
+        // заменить Мимика ферзём после хода соперника.
         restoreMimicPieces();
 
         whiteTime = Number(d.whiteTime||whiteTime);
