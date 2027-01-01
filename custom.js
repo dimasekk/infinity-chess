@@ -1,3 +1,4 @@
+
 "use strict";
 
 // ==========================================
@@ -20,25 +21,30 @@ const playerLabel = $("playerLabel");
 const timerElement = $("timer");
 const timerProgress = $("timerProgress");
 
-const boardElement = $("customChessBoard");
-
-const selectedSquareInfo = $("selectedSquareInfo");
+const mimicSelect = $("mimicSelect");
+const mimicIndicator = $("mimicIndicator");
 const selectionStatus = $("selectionStatus");
-
-const mimicPreview = $("mimicPreview");
-const catalogMimic = $("catalogMimic");
 
 const finishSelection = $("finishSelection");
 const nextPlayer = $("nextPlayer");
 const restartPreparation = $("restartPreparation");
 
+const boardElement = $("customChessBoard");
+const boardPlayerLabel = $("boardPlayerLabel");
+const boardHint = $("boardHint");
+const selectedSquareInfo = $("selectedSquareInfo");
+
 let currentPlayer = 0;
 let remainingTime = 60;
 let timerInterval = null;
+let pieceId = 0;
 
-const playerChoices = [null, null];
-
-const files = ["a", "b", "c", "d", "e", "f", "g", "h"];
+// Выборы игроков хранятся отдельно.
+// Выбор первого игрока не показывается второму.
+const playerChoices = [
+    { mimic: false, square: null },
+    { mimic: false, square: null }
+];
 
 // ==========================================
 // ОРИГИНАЛЬНЫЕ ФИГУРЫ INFINITY CHESS
@@ -97,9 +103,8 @@ const pieceShapes = {
     `
 };
 
-let pieceId = 0;
-
-function createPieceSVG(color, type) {
+// Сохранена оригинальная форма, градиенты и обводка фигур.
+function createPieceSVG(color, type, isMimic = false) {
     const isWhite = color === "w";
     const id = "piece-" + (++pieceId);
 
@@ -107,10 +112,18 @@ function createPieceSVG(color, type) {
     const glow = id + "-glow";
 
     return `
-        <svg class="piece-svg ${isWhite ? "piece-white" : "piece-black"}"
-             viewBox="0 0 100 100"
-             aria-hidden="true"
-             focusable="false">
+        <svg
+            class="piece-svg ${isWhite ? "piece-white" : "piece-black"} ${isMimic ? "mimic-piece" : ""}"
+            viewBox="0 0 100 100"
+            aria-hidden="true"
+            focusable="false"
+            style="
+                width: 84%;
+                height: 84%;
+                overflow: visible;
+                ${isMimic ? "filter: drop-shadow(0 0 5px rgba(84,217,255,.9)) drop-shadow(0 0 11px rgba(84,217,255,.45));" : ""}
+            "
+        >
             <defs>
                 <linearGradient id="${gradient}"
                     x1="0%" y1="0%" x2="100%" y2="100%">
@@ -150,205 +163,20 @@ function createPieceSVG(color, type) {
 }
 
 // ==========================================
-// НАЧАЛЬНАЯ ПОЗИЦИЯ
+// ЗАПОЛНЕНИЕ КАРТОЧЕК МИМИКА
 // ==========================================
 
-function createInitialBoard() {
-    return [
-        [
-            { color: "b", type: "r" },
-            { color: "b", type: "n" },
-            { color: "b", type: "b" },
-            { color: "b", type: "q" },
-            { color: "b", type: "k" },
-            { color: "b", type: "b" },
-            { color: "b", type: "n" },
-            { color: "b", type: "r" }
-        ],
-        Array.from({ length: 8 }, () => ({
-            color: "b",
-            type: "p"
-        })),
-        Array(8).fill(null),
-        Array(8).fill(null),
-        Array(8).fill(null),
-        Array(8).fill(null),
-        Array.from({ length: 8 }, () => ({
-            color: "w",
-            type: "p"
-        })),
-        [
-            { color: "w", type: "r" },
-            { color: "w", type: "n" },
-            { color: "w", type: "b" },
-            { color: "w", type: "q" },
-            { color: "w", type: "k" },
-            { color: "w", type: "b" },
-            { color: "w", type: "n" },
-            { color: "w", type: "r" }
-        ]
-    ];
-}
+function renderMimicIcons() {
+    const catalogMimic = $("catalogMimic");
+    const selectionMimic = $("selectionMimic");
 
-// ==========================================
-// КООРДИНАТЫ
-// ==========================================
-
-function getSquareName(row, col) {
-    return files[col] + (8 - row);
-}
-
-function getSquarePosition(squareName) {
-    const file = files.indexOf(squareName[0]);
-    const rank = Number(squareName[1]);
-
-    return {
-        row: 8 - rank,
-        col: file
-    };
-}
-
-// ==========================================
-// ОТОБРАЖЕНИЕ ДОСКИ
-// ==========================================
-
-function renderBoard() {
-    boardElement.innerHTML = "";
-
-    const position = createInitialBoard();
-
-    const selectedSquare = playerChoices[currentPlayer];
-    const currentColor = currentPlayer === 0 ? "w" : "b";
-
-    for (let visualRow = 0; visualRow < 8; visualRow++) {
-        for (let visualCol = 0; visualCol < 8; visualCol++) {
-
-            let row;
-            let col;
-
-            if (currentPlayer === 0) {
-                row = visualRow;
-                col = visualCol;
-            } else {
-                row = 7 - visualRow;
-                col = 7 - visualCol;
-            }
-
-            const squareName = getSquareName(row, col);
-            const piece = position[row][col];
-
-            const square = document.createElement("button");
-
-            square.type = "button";
-            square.className =
-                "custom-square " +
-                ((row + col) % 2 === 0 ? "light" : "dark");
-
-            square.dataset.square = squareName;
-
-            const isOwnPawn =
-                piece &&
-                piece.type === "p" &&
-                piece.color === currentColor;
-
-            if (isOwnPawn) {
-                square.classList.add("selectable");
-            }
-
-            if (selectedSquare === squareName) {
-                square.classList.add("selected");
-            }
-
-            if (piece) {
-                const pieceElement = document.createElement("span");
-
-                pieceElement.className = "custom-piece";
-
-                pieceElement.innerHTML = createPieceSVG(
-                    piece.color,
-                    piece.type
-                );
-
-                square.appendChild(pieceElement);
-            }
-
-            if (visualCol === 0) {
-                const rank = document.createElement("span");
-
-                rank.className = "coordinate rank";
-                rank.textContent = 8 - row;
-
-                square.appendChild(rank);
-            }
-
-            if (visualRow === 7) {
-                const file = document.createElement("span");
-
-                file.className = "coordinate file";
-                file.textContent = files[col];
-
-                square.appendChild(file);
-            }
-
-            square.addEventListener("click", () => {
-                handleSquareClick(squareName);
-            });
-
-            boardElement.appendChild(square);
-        }
+    if (catalogMimic) {
+        catalogMimic.innerHTML = createPieceSVG("w", "p", true);
     }
 
-    updateSelectionInfo();
-}
-
-// ==========================================
-// ВЫБОР ПЕШКИ
-// ==========================================
-
-function handleSquareClick(squareName) {
-    const position = getSquarePosition(squareName);
-    const board = createInitialBoard();
-
-    const piece = board[position.row][position.col];
-
-    if (
-        !piece ||
-        piece.type !== "p" ||
-        piece.color !== (currentPlayer === 0 ? "w" : "b")
-    ) {
-        return;
+    if (selectionMimic) {
+        selectionMimic.innerHTML = createPieceSVG("w", "p", true);
     }
-
-    if (playerChoices[currentPlayer] === squareName) {
-        playerChoices[currentPlayer] = null;
-    } else {
-        playerChoices[currentPlayer] = squareName;
-    }
-
-    renderBoard();
-}
-
-// ==========================================
-// ИНФОРМАЦИЯ О ВЫБОРЕ
-// ==========================================
-
-function updateSelectionInfo() {
-    const selected = playerChoices[currentPlayer];
-
-    if (!selected) {
-        selectedSquareInfo.textContent = "Пешка не выбрана";
-
-        selectionStatus.textContent =
-            "Выбери одну из восьми пешек на доске.";
-
-        return;
-    }
-
-    selectedSquareInfo.textContent =
-        `Выбрана пешка ${selected.toUpperCase()}`;
-
-    selectionStatus.textContent =
-        "Эта пешка будет заменена Мимиком. Можешь выбрать другую.";
 }
 
 // ==========================================
@@ -382,19 +210,193 @@ function startPreparation() {
 
     currentPlayer = 0;
 
-    playerChoices[0] = null;
-    playerChoices[1] = null;
+    playerChoices[0] = { mimic: false, square: null };
+    playerChoices[1] = { mimic: false, square: null };
 
     formatSection.classList.add("hidden");
     catalogSection.classList.add("hidden");
     comingSoon.classList.add("hidden");
-
     handoffSection.classList.add("hidden");
     revealSection.classList.add("hidden");
 
     preparationSection.classList.remove("hidden");
 
+    renderMimicIcons();
     beginPlayerSelection();
+
+    preparationSection.scrollIntoView({
+        behavior: "smooth",
+        block: "start"
+    });
+}
+
+// ==========================================
+// СОЗДАНИЕ ШАХМАТНОЙ ДОСКИ
+// ==========================================
+
+const initialBoard = [
+    ["r", "n", "b", "q", "k", "b", "n", "r"],
+    ["p", "p", "p", "p", "p", "p", "p", "p"],
+    [null, null, null, null, null, null, null, null],
+    [null, null, null, null, null, null, null, null],
+    [null, null, null, null, null, null, null, null],
+    [null, null, null, null, null, null, null, null],
+    ["p", "p", "p", "p", "p", "p", "p", "p"],
+    ["r", "n", "b", "q", "k", "b", "n", "r"]
+];
+
+function getSquareName(row, col) {
+    const files = ["a", "b", "c", "d", "e", "f", "g", "h"];
+    const rank = 8 - row;
+
+    return files[col] + rank;
+}
+
+function renderBoard() {
+    boardElement.innerHTML = "";
+
+    boardElement.style.display = "grid";
+    boardElement.style.gridTemplateColumns = "repeat(8, minmax(0, 1fr))";
+    boardElement.style.width = "100%";
+    boardElement.style.maxWidth = "560px";
+    boardElement.style.aspectRatio = "1 / 1";
+    boardElement.style.margin = "20px auto";
+    boardElement.style.border = "3px solid rgba(167,139,250,.45)";
+    boardElement.style.borderRadius = "9px";
+    boardElement.style.overflow = "hidden";
+    boardElement.style.boxShadow = "0 15px 45px rgba(0,0,0,.3)";
+
+    const choice = playerChoices[currentPlayer];
+    const ownRow = currentPlayer === 0 ? 6 : 1;
+
+    for (let row = 0; row < 8; row++) {
+        for (let col = 0; col < 8; col++) {
+            const squareName = getSquareName(row, col);
+            const isLight = (row + col) % 2 === 0;
+
+            const cell = document.createElement("button");
+
+            cell.type = "button";
+            cell.className = "custom-board-square";
+            cell.dataset.square = squareName;
+
+            cell.style.position = "relative";
+            cell.style.display = "flex";
+            cell.style.alignItems = "center";
+            cell.style.justifyContent = "center";
+            cell.style.minWidth = "0";
+            cell.style.minHeight = "0";
+            cell.style.padding = "0";
+            cell.style.border = "none";
+            cell.style.cursor = "default";
+            cell.style.background = isLight
+                ? "#aebbd2"
+                : "#343b5c";
+            cell.style.transition = "background .15s, box-shadow .15s";
+
+            const type = initialBoard[row][col];
+
+            if (type) {
+                let color;
+
+                if (row <= 1) {
+                    color = "b";
+                } else {
+                    color = "w";
+                }
+
+                const isOwnPawn =
+                    type === "p" &&
+                    row === ownRow;
+
+                const isSelected =
+                    choice.square === squareName &&
+                    choice.mimic &&
+                    isOwnPawn;
+
+                const piece = document.createElement("div");
+
+                piece.innerHTML = createPieceSVG(
+                    color,
+                    type,
+                    isSelected
+                );
+
+                piece.style.display = "flex";
+                piece.style.alignItems = "center";
+                piece.style.justifyContent = "center";
+                piece.style.width = "100%";
+                piece.style.height = "100%";
+                piece.style.pointerEvents = "none";
+
+                cell.appendChild(piece);
+            }
+
+            const isOwnPawnSquare = row === ownRow;
+
+            if (isOwnPawnSquare) {
+                cell.style.cursor = "pointer";
+
+                cell.addEventListener("mouseenter", () => {
+                    cell.style.boxShadow =
+                        "inset 0 0 0 3px rgba(84,217,255,.7)";
+                });
+
+                cell.addEventListener("mouseleave", () => {
+                    if (choice.square !== squareName) {
+                        cell.style.boxShadow = "none";
+                    }
+                });
+
+                if (choice.square === squareName && choice.mimic) {
+                    cell.style.boxShadow =
+                        "inset 0 0 0 3px #54d9ff";
+                    cell.style.background = isLight
+                        ? "#91c8d8"
+                        : "#28617a";
+                }
+
+                cell.addEventListener("click", () => {
+                    selectPawn(squareName);
+                });
+            }
+
+            boardElement.appendChild(cell);
+        }
+    }
+}
+
+// ==========================================
+// ВЫБОР ПЕШКИ
+// ==========================================
+
+function selectPawn(square) {
+    const choice = playerChoices[currentPlayer];
+
+    if (!choice.mimic) {
+        showMessage("Сначала выбери Мимика в карточке своей армии.");
+        return;
+    }
+
+    choice.square = square;
+
+    updateSelection();
+    renderBoard();
+}
+
+function updateBoardLabels() {
+    boardPlayerLabel.textContent =
+        currentPlayer === 0 ? "БЕЛЫЕ" : "ЧЁРНЫЕ";
+
+    boardHint.textContent = currentPlayer === 0
+        ? "Выбери Мимика справа, затем нажми на одну из белых пешек."
+        : "Выбери Мимика справа, затем нажми на одну из чёрных пешек.";
+
+    const square = playerChoices[currentPlayer].square;
+
+    selectedSquareInfo.textContent = square
+        ? `Выбрана пешка ${square.toUpperCase()}`
+        : "Пешка не выбрана";
 }
 
 // ==========================================
@@ -408,23 +410,18 @@ function beginPlayerSelection() {
 
     preparationTitle.textContent = "Подготовка армии";
 
-    if (currentPlayer === 0) {
-        preparationDescription.textContent =
-            "Выбери одну из восьми белых пешек. Твой выбор будет скрыт от соперника.";
+    preparationDescription.textContent =
+        "Выбери Мимика и укажи, какую пешку заменить. Твой выбор будет скрыт от соперника.";
 
-        playerLabel.textContent = "ИГРОК 1 — БЕЛЫЕ";
-    } else {
-        preparationDescription.textContent =
-            "Выбери одну из восьми чёрных пешек. Выбор первого игрока скрыт.";
-
-        playerLabel.textContent = "ИГРОК 2 — ЧЁРНЫЕ";
-    }
-
-    renderBoard();
-    updateTimer();
+    playerLabel.textContent = `ИГРОК ${currentPlayer + 1}`;
 
     finishSelection.disabled = false;
     finishSelection.textContent = "Завершить выбор";
+
+    updateSelection();
+    updateBoardLabels();
+    renderBoard();
+    updateTimer();
 
     timerInterval = setInterval(() => {
         remainingTime--;
@@ -452,6 +449,50 @@ function updateTimer() {
 }
 
 // ==========================================
+// ВЫБОР МИМИКА
+// ==========================================
+
+mimicSelect.addEventListener("click", () => {
+    const choice = playerChoices[currentPlayer];
+
+    choice.mimic = !choice.mimic;
+
+    if (!choice.mimic) {
+        choice.square = null;
+    }
+
+    updateSelection();
+    renderBoard();
+});
+
+function updateSelection() {
+    const choice = playerChoices[currentPlayer];
+
+    mimicSelect.classList.toggle("selected", choice.mimic);
+
+    mimicIndicator.textContent = choice.mimic ? "✓" : "+";
+
+    if (choice.mimic && choice.square) {
+        selectionStatus.textContent =
+            `Мимик заменит пешку ${choice.square.toUpperCase()}.`;
+
+        selectionStatus.classList.add("active");
+    } else if (choice.mimic) {
+        selectionStatus.textContent =
+            "Мимик выбран. Теперь нажми на свою пешку на доске.";
+
+        selectionStatus.classList.add("active");
+    } else {
+        selectionStatus.textContent =
+            "Модификации не выбраны. Останется стандартная армия.";
+
+        selectionStatus.classList.remove("active");
+    }
+
+    updateBoardLabels();
+}
+
+// ==========================================
 // ЗАВЕРШЕНИЕ ВЫБОРА
 // ==========================================
 
@@ -460,10 +501,6 @@ finishSelection.addEventListener("click", () => {
 });
 
 function finishPlayerSelection() {
-    if (preparationSection.classList.contains("hidden")) {
-        return;
-    }
-
     clearInterval(timerInterval);
 
     preparationSection.classList.add("hidden");
@@ -482,17 +519,16 @@ function finishPlayerSelection() {
 function showHandoff() {
     handoffSection.classList.remove("hidden");
 
-    $("handoffTitle").textContent =
-        "Передай устройство";
+    $("handoffTitle").textContent = "Передай устройство";
 
     $("handoffDescription").textContent =
-        "Выбор первого игрока сохранён и скрыт. Передай устройство второму игроку, чтобы он мог самостоятельно выбрать свою пешку.";
+        "Выбор первого игрока сохранён и скрыт. Передай устройство второму игроку, чтобы он мог самостоятельно подготовить свою армию.";
 
     nextPlayer.textContent = "Начать выбор игроку 2";
 
     handoffSection.scrollIntoView({
         behavior: "smooth",
-        block: "center"
+        block: "start"
     });
 }
 
@@ -515,22 +551,24 @@ nextPlayer.addEventListener("click", () => {
 // РАСКРЫТИЕ АРМИЙ
 // ==========================================
 
-function getArmyDescription(square) {
-    if (!square) {
-        return "Стандартная армия — Мимик не выбран.";
+function getArmyDescription(playerIndex) {
+    const choice = playerChoices[playerIndex];
+
+    if (!choice.mimic || !choice.square) {
+        return "Стандартная армия";
     }
 
-    return `Мимик вместо пешки ${square.toUpperCase()}`;
+    return `Мимик вместо пешки ${choice.square.toUpperCase()}`;
 }
 
 function showRevealedArmies() {
     revealSection.classList.remove("hidden");
 
     $("playerOneArmy").textContent =
-        getArmyDescription(playerChoices[0]);
+        getArmyDescription(0);
 
     $("playerTwoArmy").textContent =
-        getArmyDescription(playerChoices[1]);
+        getArmyDescription(1);
 
     revealSection.scrollIntoView({
         behavior: "smooth",
@@ -546,15 +584,19 @@ restartPreparation.addEventListener("click", () => {
     clearInterval(timerInterval);
 
     revealSection.classList.add("hidden");
+    handoffSection.classList.add("hidden");
+    preparationSection.classList.add("hidden");
 
     formatSection.classList.remove("hidden");
     catalogSection.classList.remove("hidden");
     comingSoon.classList.remove("hidden");
 
-    playerChoices[0] = null;
-    playerChoices[1] = null;
+    playerChoices[0] = { mimic: false, square: null };
+    playerChoices[1] = { mimic: false, square: null };
 
     currentPlayer = 0;
+
+    renderMimicIcons();
 
     window.scrollTo({
         top: 0,
@@ -572,9 +614,7 @@ function showMessage(message) {
 
     if (!notification) {
         notification = document.createElement("div");
-
         notification.className = "custom-notification";
-
         document.body.appendChild(notification);
     }
 
@@ -589,10 +629,9 @@ function showMessage(message) {
 }
 
 // ==========================================
-// ПЕРВОНАЧАЛЬНЫЕ ИЗОБРАЖЕНИЯ МИМИКА
+// ЗАПУСК
 // ==========================================
 
-catalogMimic.innerHTML = createPieceSVG("w", "p");
-mimicPreview.innerHTML = createPieceSVG("w", "p");
+renderMimicIcons();
 
 console.log("Infinity Chess — Modified Chess загружен!");
