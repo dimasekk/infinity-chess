@@ -2,6 +2,7 @@
 
 // ==========================================
 // INFINITY CHESS — CUSTOM MODE
+// FIX: MIMIC TRANSFORMATION + PAWN SELECTION
 // ==========================================
 
 const $ = id => document.getElementById(id);
@@ -497,7 +498,7 @@ function renderRoomState(d) {
 
         if (!gameStarted) {
             startOnlineGameFromRoom(d);
-        } else if (d.fen && chess && d.fen !== chess.fen() && !onlineBusy) {
+        } else if (d.fen && d.fen !== chess.fen() && !onlineBusy) {
             applyRemoteState(d);
         }
 
@@ -519,6 +520,7 @@ const setup = {
     players:[null,null],
     current:0,
     mimicArmed:false,
+    hoveredSquare:null,
     square:null,
     timer:null,
     seconds:60,
@@ -600,6 +602,7 @@ function beginOnlinePreparation() {
 
 function beginPlayerPreparation() {
     setup.mimicArmed = false;
+    setup.hoveredSquare = null;
     setup.square = null;
     setup.seconds = 60;
 
@@ -660,6 +663,13 @@ function renderPreparationBoard() {
             cell.className =
                 "custom-square "+((r+c)%2?"dark":"light");
 
+            const square = `${r},${c}`;
+            const isOwnStartingPawn =
+                !!p &&
+                p.color===color &&
+                p.type==="p" &&
+                r===(color==="w" ? 6 : 1);
+
             if (p) {
                 const wrap = document.createElement("span");
                 wrap.className = "custom-piece";
@@ -670,16 +680,30 @@ function renderPreparationBoard() {
                 cell.appendChild(wrap);
             }
 
-            if (setup.square===`${r},${c}`) {
+            if (setup.square===square) {
                 cell.classList.add("chosen-pawn");
             }
 
-            const pawnRow = color==="w" ? 6 : 1;
-
-            if (setup.mimicArmed && p &&
-                p.color===color && p.type==="p" && r===pawnRow) {
+            // Подсвечиваем только пешку, на которую наведён курсор.
+            if (setup.mimicArmed &&
+                setup.hoveredSquare===square &&
+                isOwnStartingPawn) {
                 cell.classList.add("pawn-choice");
             }
+
+            cell.addEventListener("pointerenter",()=>{
+                if (!setup.mimicArmed || !isOwnStartingPawn) return;
+
+                setup.hoveredSquare = square;
+                updatePreparationHighlights();
+            });
+
+            cell.addEventListener("pointerleave",()=>{
+                if (setup.hoveredSquare!==square) return;
+
+                setup.hoveredSquare = null;
+                updatePreparationHighlights();
+            });
 
             cell.addEventListener("click",()=>{
                 choosePreparationSquare(r,c);
@@ -690,11 +714,41 @@ function renderPreparationBoard() {
     }
 }
 
+function updatePreparationHighlights() {
+    const root = $("customChessBoard");
+    if (!root) return;
+
+    root.querySelectorAll(".custom-square.pawn-choice").forEach(cell=>{
+        cell.classList.remove("pawn-choice");
+    });
+
+    if (!setup.mimicArmed || !setup.hoveredSquare) return;
+
+    const [r,c] = setup.hoveredSquare.split(",").map(Number);
+    const color = preparationColor();
+    const pawnRow = color==="w" ? 6 : 1;
+    const p = preparationBoard[r][c];
+
+    if (!p || p.color!==color || p.type!=="p" || r!==pawnRow) return;
+
+    const square = files[c]+(8-r);
+    const cell = root.querySelector(
+        `.custom-square[data-square="${square}"]`
+    );
+
+    if (cell) cell.classList.add("pawn-choice");
+}
+
 $("mimicSelect").addEventListener("click",()=>{
     setup.mimicArmed = !setup.mimicArmed;
+    setup.hoveredSquare = null;
 
     $("mimicSelect").classList.toggle("active",setup.mimicArmed);
     $("mimicIndicator").textContent = setup.mimicArmed ? "✓" : "+";
+
+    $("boardHint").textContent = setup.mimicArmed
+        ? "Наведи курсор на свою пешку и нажми на неё."
+        : "Нажми «Мимик», затем выбери одну из своих пешек.";
 
     renderPreparationBoard();
 });
@@ -715,7 +769,9 @@ function choosePreparationSquare(r,c) {
 
     if (old) {
         const [or,oc] = old.square.split(",").map(Number);
-        preparationBoard[or][oc].mimic = false;
+        if (preparationBoard[or][oc]) {
+            preparationBoard[or][oc].mimic = false;
+        }
     }
 
     p.mimic = true;
@@ -723,11 +779,20 @@ function choosePreparationSquare(r,c) {
     setup.square = `${r},${c}`;
     setup.players[setup.current] = {square:setup.square};
 
+    setup.mimicArmed = false;
+    setup.hoveredSquare = null;
+
+    $("mimicSelect").classList.remove("active");
+    $("mimicIndicator").textContent = "✓";
+
     $("selectedSquareInfo").textContent =
         "Выбрана пешка: "+files[c]+(8-r);
 
     $("selectionStatus").textContent =
         "Мимик выбран — эта пешка будет заменена.";
+
+    $("boardHint").textContent =
+        "Мимик выбран. Можешь завершить подготовку.";
 
     renderPreparationBoard();
 }
@@ -980,6 +1045,18 @@ function startLocalGame() {
         w:mimicSquares.w ? "p" : null,
         b:mimicSquares.b ? "p" : null
     };
+
+    // Ставим выбранного Мимика на выбранную пешечную клетку.
+    // На старте он остаётся пешкой, но помечен отдельно.
+    Object.entries(mimicSquares).forEach(([color,square])=>{
+        if (!square) return;
+
+        const piece = chess.get(square);
+        if (!piece || piece.color!==color || piece.type!=="p") {
+            mimicSquares[color] = null;
+            mimicTypes[color] = null;
+        }
+    });
 
     selectedGameSquare = null;
     moveHistory = [];
@@ -1401,10 +1478,20 @@ async function makeCustomMove(from,to) {
 
     const animationData = captureMoveAnimation(from,to);
 
+    // Для обычных пешек сохраняем стандартное превращение.
+    // Мимик не должен автоматически становиться ферзём:
+    // временно убираем его специальную метку перед ходом и
+    // запрещаем promotion, если он ещё пешка.
+    const movingMimicType = movingMimic
+        ? (mimicTypes[moving.color] || "p")
+        : null;
+
     const result = chess.move({
         from,
         to,
-        promotion:"q"
+        ...(moving.type==="p" && to[1]===(moving.color==="w" ? "8" : "1") && !movingMimic
+            ? {promotion:"q"}
+            : {})
     });
 
     if (!result) return;
@@ -1412,23 +1499,30 @@ async function makeCustomMove(from,to) {
     lastMove = {from,to};
     moveHistory.push(result.san);
 
-    // Мимик сохраняет свой тип при перемещении.
     if (movingMimic) {
         mimicSquares[moving.color] = to;
 
-        // При взятии Мимик перенимает тип последней взятой фигуры.
+        // Перенимаем именно тип съеденной фигуры.
+        // Удаляем пешку после хода и ставим фигуру нужного типа.
         if (result.captured) {
-            mimicTypes[moving.color] = result.captured;
+            const capturedType = result.captured;
+            mimicTypes[moving.color] = capturedType;
 
             chess.remove(to);
             chess.put({
-                type:result.captured,
+                type:capturedType,
                 color:moving.color
             },to);
+        } else {
+            // Если Мимик уже стал другой фигурой, сохраняем этот тип.
+            // Если он ещё пешка и дошёл до последней линии,
+            // не превращаем его автоматически.
+            if (movingMimicType && movingMimicType!=="p") {
+                mimicTypes[moving.color] = movingMimicType;
+            }
         }
     }
 
-    // Если Мимика съели, его особое состояние удаляется.
     if (capturedMimic) {
         mimicSquares[target.color] = null;
         mimicTypes[target.color] = null;
