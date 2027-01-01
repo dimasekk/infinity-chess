@@ -1,244 +1,130 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#080b1b">
-    <title>Infinity Chess — Модифицированные шахматы</title>
-    <link rel="stylesheet" href="custom.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#080b1b">
+<title>Infinity Chess — Модифицированные шахматы</title>
+<link rel="stylesheet" href="custom.css">
 </head>
 <body>
+<div class="background-glow glow-one"></div><div class="background-glow glow-two"></div><div class="stars"></div>
+<header class="header">
+  <a href="index.html" class="brand"><img src="logo.png" alt="Infinity Chess" class="logo"></a>
+  <a href="index.html" class="back-button">← На главную</a>
+</header>
+<main class="custom-main">
+  <div class="mode-label"><span class="status-dot"></span> INFINITY CHESS / CUSTOM MODE</div>
+  <h1>Модифицированные<br><span>шахматы.</span></h1>
+  <p class="description">Новые фигуры, необычные способности и собственные правила.</p>
 
-    <div class="background-glow glow-one"></div>
-    <div class="background-glow glow-two"></div>
-    <div class="stars"></div>
+  <section class="mode-panel" id="formatSection">
+    <div class="panel-label">ВЫБЕРИ ФОРМАТ ИГРЫ</div>
+    <div class="format-grid">
+      <button class="format-card" data-format="online"><span class="format-icon">♟</span><strong>Онлайн 1 на 1</strong><small>Сражение с другим игроком</small></button>
+      <button class="format-card" data-format="bot"><span class="format-icon">♞</span><strong>Игра с ботом</strong><small>Компьютерный соперник</small></button>
+      <button class="format-card" data-format="local"><span class="format-icon">♜</span><strong>На одном устройстве</strong><small>Два игрока за одним экраном</small></button>
+    </div>
+  </section>
 
-    <header class="header">
-        <a href="index.html" class="brand">
-            <img src="logo.png" alt="Infinity Chess" class="logo">
-        </a>
-        <a href="index.html" class="back-button">← На главную</a>
-    </header>
+  <section class="pieces-panel" id="catalogSection">
+    <div class="panel-label">КАТАЛОГ НОВЫХ ФИГУР</div>
+    <div class="piece-card">
+      <div class="mimic-symbol" id="catalogMimic"></div>
+      <div class="piece-info"><div class="piece-name">Мимик <span class="new-label">НОВАЯ ФИГУРА</span></div>
+        <p>Начинает как пешка. После взятия перенимает тип последней съеденной фигуры и сохраняет голубое свечение.</p>
+        <div class="piece-limit">Максимум: 1 Мимик на игрока</div>
+      </div>
+    </div>
+  </section>
 
-    <main class="custom-main">
+  <section class="online-panel hidden" id="onlinePanel">
+    <div class="panel-label">ОНЛАЙН-КОМНАТА</div>
+    <label class="field-label" for="nicknameInput">ТВОЙ НИК</label>
+    <input id="nicknameInput" class="text-field" maxlength="20" placeholder="Например, Dima">
+    <div class="time-options">
+      <span class="field-label">КОНТРОЛЬ ВРЕМЕНИ</span>
+      <div class="time-grid">
+        <button class="time-option active" data-time="0">Без времени</button>
+        <button class="time-option" data-time="600">10 минут</button>
+        <button class="time-option" data-time="300">5 минут</button>
+        <button class="time-option" data-time="180">3 минуты</button>
+        <button class="time-option" data-time="60">1 минута</button>
+      </div>
+    </div>
+    <div class="online-actions">
+      <button class="primary-button" id="createRoomButton">Создать комнату</button>
+      <div class="join-row"><input id="roomCodeInput" class="text-field" maxlength="6" placeholder="Код комнаты"><button class="secondary-button" id="joinRoomButton">Войти</button></div>
+    </div>
+    <div class="room-info" id="roomInfo">Создай комнату или введи код приглашения.</div>
+    <button class="secondary-button hidden" id="shareRoomButton">Скопировать ссылку-приглашение</button>
+    <div class="color-choice hidden" id="colorChoice">
+      <strong>Выбери свою сторону</strong>
+      <p>Соперник получит противоположный цвет.</p>
+      <div class="color-row"><button class="color-option" data-color="w">♔ Белые</button><button class="color-option" data-color="b">♚ Чёрные</button></div>
+    </div>
+  </section>
 
-        <div class="mode-label">
-            <span class="status-dot"></span>
-            INFINITY CHESS / CUSTOM MODE
-        </div>
+  <section class="preparation-panel hidden" id="preparationSection">
+    <div class="panel-label">ПОДГОТОВКА К МАТЧУ</div>
+    <h2 id="preparationTitle">Подготовка армии</h2>
+    <p class="preparation-description" id="preparationDescription">Выбери Мимика и укажи, какую пешку заменить.</p>
+    <div class="local-name-fields" id="localNamesFields">
+      <label class="field-label" for="localPlayerOneName">НИК ИГРОКА 1 (БЕЛЫЕ)</label>
+      <input id="localPlayerOneName" class="text-field" maxlength="20" placeholder="Игрок 1">
+      <label class="field-label" for="localPlayerTwoName">НИК ИГРОКА 2 (ЧЁРНЫЕ)</label>
+      <input id="localPlayerTwoName" class="text-field" maxlength="20" placeholder="Игрок 2">
+    </div>
+    <div class="timer-card"><div class="timer-label">ВРЕМЯ НА ВЫБОР</div><div class="timer" id="timer">01:00</div><div class="timer-track"><div class="timer-progress" id="timerProgress"></div></div></div>
+    <div class="player-label" id="playerLabel">ИГРОК 1</div>
+    <div class="board-player-label" id="boardPlayerLabel">БЕЛЫЕ</div>
+    <div class="board-hint" id="boardHint">Нажми «Мимик», затем выбери одну из своих пешек.</div>
+    <div class="custom-board-wrapper"><div class="custom-board" id="customChessBoard"></div></div>
+    <div class="selected-square-info" id="selectedSquareInfo">Пешка не выбрана</div>
+    <div class="army-card">
+      <div class="army-heading"><span>ТВОЯ АРМИЯ</span><span class="army-count">16 ФИГУР</span></div>
+      <div class="army-description">Мимик заменит выбранную пешку. Если не выбирать его, армия останется стандартной.</div>
+      <button class="select-piece-card" id="mimicSelect"><div class="mimic-symbol small-symbol" id="selectionMimic"></div><div class="select-piece-info"><strong>Мимик</strong><small>Заменить одну пешку</small></div><span class="select-indicator" id="mimicIndicator">+</span></button>
+      <div class="selection-status" id="selectionStatus">Модификации не выбраны</div>
+    </div>
+    <button class="primary-button" id="finishSelection">Завершить выбор</button>
+    <p class="timer-hint">Если время закончится, выбор будет сохранён автоматически.</p>
+  </section>
 
-        <h1>Модифицированные<br><span>шахматы.</span></h1>
-        <p class="description">
-            Новые фигуры, необычные способности и собственные правила.
-        </p>
+  <section class="handoff-panel hidden" id="handoffSection">
+    <div class="handoff-icon">♟</div><div class="panel-label">ПОДГОТОВКА АРМИИ</div>
+    <h2>Передача устройства</h2><p>Передай устройство следующему игроку. Выбор предыдущего игрока скрыт.</p>
+    <button class="primary-button" id="nextPlayer">Начать выбор игроку 2</button>
+  </section>
 
-        <section class="mode-panel" id="formatSection">
-            <div class="panel-label">ВЫБЕРИ ФОРМАТ ИГРЫ</div>
+  <section class="reveal-panel hidden" id="revealSection">
+    <div class="panel-label">ПОДГОТОВКА ЗАВЕРШЕНА</div><h2>Армии готовы.</h2>
+    <p class="preparation-description">Оба выбора раскрыты. Можно начинать партию.</p>
+    <div class="revealed-armies">
+      <div class="revealed-army"><span class="revealed-player" id="playerOneName">ИГРОК 1 · БЕЛЫЕ</span><div class="revealed-piece" id="playerOneArmy">Стандартная армия</div></div>
+      <div class="revealed-army"><span class="revealed-player" id="playerTwoName">ИГРОК 2 · ЧЁРНЫЕ</span><div class="revealed-piece" id="playerTwoArmy">Стандартная армия</div></div>
+    </div>
+    <button class="primary-button" id="startCustomGame">Начать партию</button>
+    <button class="secondary-button" id="restartPreparation">Начать заново</button>
+  </section>
 
-            <div class="format-grid">
-                <button class="format-card" data-format="online">
-                    <span class="format-icon">♟</span>
-                    <strong>Онлайн 1 на 1</strong>
-                    <small>Сражение с другим игроком</small>
-                </button>
-
-                <button class="format-card" data-format="bot">
-                    <span class="format-icon">♞</span>
-                    <strong>Игра с ботом</strong>
-                    <small>Компьютерный соперник</small>
-                </button>
-
-                <button class="format-card" data-format="local">
-                    <span class="format-icon">♜</span>
-                    <strong>На одном устройстве</strong>
-                    <small>Два игрока за одним экраном</small>
-                </button>
-            </div>
-        </section>
-
-        <section class="pieces-panel" id="catalogSection">
-            <div class="panel-label">КАТАЛОГ НОВЫХ ФИГУР</div>
-
-            <div class="piece-card">
-                <div class="mimic-symbol" id="catalogMimic"></div>
-
-                <div class="piece-info">
-                    <div class="piece-name">
-                        Мимик
-                        <span class="new-label">НОВАЯ ФИГУРА</span>
-                    </div>
-
-                    <p>
-                        Начинает как пешка. После взятия перенимает тип
-                        последней съеденной фигуры и сохраняет голубое свечение.
-                    </p>
-
-                    <div class="piece-limit">
-                        Максимум: 1 Мимик на игрока
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <section class="preparation-panel hidden" id="preparationSection">
-            <div class="panel-label">ПОДГОТОВКА К МАТЧУ</div>
-
-            <h2 id="preparationTitle">Подготовка армии</h2>
-
-            <p class="preparation-description" id="preparationDescription">
-                Выбери Мимика и укажи, какую пешку заменить.
-            </p>
-
-            <div class="timer-card">
-                <div class="timer-label">ВРЕМЯ НА ВЫБОР</div>
-                <div class="timer" id="timer">01:00</div>
-
-                <div class="timer-track">
-                    <div class="timer-progress" id="timerProgress"></div>
-                </div>
-            </div>
-
-            <div class="player-label" id="playerLabel">ИГРОК 1</div>
-            <div class="board-player-label" id="boardPlayerLabel">БЕЛЫЕ</div>
-
-            <div class="board-hint" id="boardHint">
-                Нажми «Мимик», затем выбери одну из своих пешек.
-            </div>
-
-            <div class="custom-board-wrapper">
-                <div class="custom-board" id="customChessBoard"></div>
-            </div>
-
-            <div class="selected-square-info" id="selectedSquareInfo">
-                Пешка не выбрана
-            </div>
-
-            <div class="army-card">
-                <div class="army-heading">
-                    <span>ТВОЯ АРМИЯ</span>
-                    <span class="army-count">16 ФИГУР</span>
-                </div>
-
-                <div class="army-description">
-                    Мимик заменит выбранную пешку. Если не выбирать его,
-                    армия останется стандартной.
-                </div>
-
-                <button class="select-piece-card" id="mimicSelect">
-                    <div class="mimic-symbol small-symbol" id="selectionMimic"></div>
-
-                    <div class="select-piece-info">
-                        <strong>Мимик</strong>
-                        <small>Заменить одну пешку</small>
-                    </div>
-
-                    <span class="select-indicator" id="mimicIndicator">+</span>
-                </button>
-
-                <div class="selection-status" id="selectionStatus">
-                    Модификации не выбраны
-                </div>
-            </div>
-
-            <button class="primary-button" id="finishSelection">
-                Завершить выбор
-            </button>
-
-            <p class="timer-hint">
-                Если время закончится, выбор будет сохранён автоматически.
-            </p>
-        </section>
-
-        <section class="handoff-panel hidden" id="handoffSection">
-            <div class="handoff-icon">♟</div>
-            <div class="panel-label">ПОДГОТОВКА АРМИИ</div>
-
-            <h2 id="handoffTitle">Передача устройства</h2>
-
-            <p id="handoffDescription">
-                Передай устройство следующему игроку.
-                Выбор предыдущего игрока скрыт.
-            </p>
-
-            <button class="primary-button" id="nextPlayer">
-                Начать выбор игроку 2
-            </button>
-        </section>
-
-        <section class="reveal-panel hidden" id="revealSection">
-            <div class="panel-label">ПОДГОТОВКА ЗАВЕРШЕНА</div>
-
-            <h2>Армии готовы.</h2>
-
-            <p class="preparation-description">
-                Оба выбора раскрыты. Можно начинать партию.
-            </p>
-
-            <div class="revealed-armies">
-                <div class="revealed-army">
-                    <span class="revealed-player">ИГРОК 1 · БЕЛЫЕ</span>
-                    <div class="revealed-piece" id="playerOneArmy">
-                        Стандартная армия
-                    </div>
-                </div>
-
-                <div class="revealed-army">
-                    <span class="revealed-player">ИГРОК 2 · ЧЁРНЫЕ</span>
-                    <div class="revealed-piece" id="playerTwoArmy">
-                        Стандартная армия
-                    </div>
-                </div>
-            </div>
-
-            <button class="primary-button" id="startCustomGame">
-                Начать партию
-            </button>
-
-            <button class="secondary-button" id="restartPreparation">
-                Начать заново
-            </button>
-        </section>
-
-        <section class="custom-game-panel hidden" id="customGameSection">
-            <div class="panel-label">INFINITY CHESS / CUSTOM MATCH</div>
-
-            <h2>Партия началась</h2>
-
-            <div class="game-player-strip">
-                <span id="turnLabel">Ход белых</span>
-                <span id="gameStateLabel">Игра продолжается</span>
-            </div>
-
-            <div class="custom-board-wrapper game-board-wrapper">
-                <div class="custom-board game-board" id="gameChessBoard"></div>
-            </div>
-
-            <p class="game-message" id="gameMessage">
-                Выбери фигуру, затем клетку для хода.
-            </p>
-
-            <div class="game-controls">
-                <button class="secondary-button" id="flipCustomBoard">
-                    Перевернуть доску
-                </button>
-
-                <button class="secondary-button" id="restartCustomGame">
-                    Новая партия
-                </button>
-            </div>
-
-            <div class="move-history" id="moveHistory"></div>
-        </section>
-
-        <div class="coming-soon" id="comingSoon">
-            <span>∞</span>
-            <p>Подготовь свою армию к новым правилам.</p>
-        </div>
-
-    </main>
-
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
-    <script src="custom.js"></script>
-
-</body>
-</html>
+  <section class="custom-game-panel hidden" id="customGameSection">
+    <div class="panel-label">INFINITY CHESS / CUSTOM MATCH</div><h2>Партия началась</h2>
+    <div class="game-player-strip">
+      <div class="player-name-block"><span id="whitePlayerName">Белые</span><small id="whiteClock">∞</small></div>
+      <span id="turnLabel">Ход белых</span>
+      <div class="player-name-block"><span id="blackPlayerName">Чёрные</span><small id="blackClock">∞</small></div>
+    </div>
+    <div class="custom-board-wrapper game-board-wrapper"><div class="custom-board game-board" id="gameChessBoard"></div></div>
+    <p class="game-message" id="gameMessage">Выбери фигуру, затем клетку для хода.</p>
+    <div class="game-controls"><button class="secondary-button" id="flipCustomBoard">Перевернуть доску</button><button class="secondary-button" id="restartCustomGame">Новая партия</button></div>
+    <div class="move-history" id="moveHistory"></div>
+  </section>
+  <div class="coming-soon" id="comingSoon"><span>∞</span><p>Подготовь свою армию к новым правилам.</p></div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="custom.js"></script>
+</body></html>
