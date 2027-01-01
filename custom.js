@@ -233,6 +233,7 @@ async function createRoom() {
             lastMove:null,
 
             mimicSquares:{w:null,b:null},
+            mimicTypes:{w:null,b:null},
 
             whiteTime:selectedTime,
             blackTime:selectedTime,
@@ -475,6 +476,7 @@ function renderRoomState(d) {
                 moves:[],
                 lastMove:null,
                 mimicSquares:newMimicSquares,
+                mimicTypes:{w:"p",b:"p"},
                 whiteTime:Number(d.timeControl||0),
                 blackTime:Number(d.timeControl||0),
                 updatedAt:firebase.firestore.FieldValue.serverTimestamp()
@@ -520,7 +522,7 @@ const setup = {
     square:null,
     timer:null,
     seconds:60,
-    localNames:["Игрок 1","Игрок 2"]
+    localNames:["Белые","Чёрные"]
 };
 
 const initialBoard = () => Array.from({length:8},(_,r)=>
@@ -566,12 +568,11 @@ function startPreparation() {
     $("revealSection").classList.add("hidden");
     $("customGameSection").classList.add("hidden");
 
-    // В локальной игре ники не используются.
     $("localNamesFields").classList.add("hidden");
 
     setup.players = [null,null];
     setup.current = 0;
-    setup.localNames = ["Игрок 1","Игрок 2"];
+    setup.localNames = ["Белые","Чёрные"];
 
     preparationBoard = initialBoard();
 
@@ -824,8 +825,8 @@ function formatArmy(army) {
 function revealArmies() {
     $("revealSection").classList.remove("hidden");
 
-    $("playerOneName").textContent = "ИГРОК 1 · БЕЛЫЕ";
-    $("playerTwoName").textContent = "ИГРОК 2 · ЧЁРНЫЕ";
+    $("playerOneName").textContent = "БЕЛЫЕ";
+    $("playerTwoName").textContent = "ЧЁРНЫЕ";
 
     $("playerOneArmy").textContent =
         formatArmy(setup.players[0]
@@ -939,6 +940,7 @@ let lastMove = null;
 
 let boardFlipped = false;
 let mimicSquares = {w:null,b:null};
+let mimicTypes = {w:null,b:null};
 
 let clockInterval = null;
 let whiteTime = 0;
@@ -974,6 +976,11 @@ function startLocalGame() {
         b:setup.players[1] ? squareLabel(setup.players[1].square) : null
     };
 
+    mimicTypes = {
+        w:mimicSquares.w ? "p" : null,
+        b:mimicSquares.b ? "p" : null
+    };
+
     selectedGameSquare = null;
     moveHistory = [];
     lastMove = null;
@@ -983,8 +990,8 @@ function startLocalGame() {
     $("revealSection").classList.add("hidden");
     $("customGameSection").classList.remove("hidden");
 
-    $("whitePlayerName").textContent = "Игрок 1";
-    $("blackPlayerName").textContent = "Игрок 2";
+    $("whitePlayerName").textContent = "Белые";
+    $("blackPlayerName").textContent = "Чёрные";
 
     whiteTime = selectedTime;
     blackTime = selectedTime;
@@ -1020,6 +1027,10 @@ function startOnlineGameFromRoom(d) {
     boardFlipped = onlineColor==="b";
 
     mimicSquares = d.mimicSquares || {w:null,b:null};
+    mimicTypes = d.mimicTypes || {
+        w:mimicSquares.w ? "p" : null,
+        b:mimicSquares.b ? "p" : null
+    };
 
     selectedGameSquare = null;
     moveHistory = (d.moves||[]).map(m=>
@@ -1217,7 +1228,6 @@ function renderGameBoard() {
 
     const board = chess.board();
 
-    // Подсказки ходов показываем только в локальной игре.
     const moves =
         selectedGameSquare && !onlineMode
             ? chess.moves({square:selectedGameSquare,verbose:true})
@@ -1352,8 +1362,6 @@ async function handleGameSquareClick(sq) {
     if (selectedGameSquare) {
         const from = selectedGameSquare;
 
-        // Проверяем легальность хода и в онлайне,
-        // но не показываем там визуальные подсказки.
         const legalMoves = chess.moves({
             square:from,
             verbose:true
@@ -1404,11 +1412,14 @@ async function makeCustomMove(from,to) {
     lastMove = {from,to};
     moveHistory.push(result.san);
 
-    // Мимик перенимает тип последней взятой фигуры.
+    // Мимик сохраняет свой тип при перемещении.
     if (movingMimic) {
         mimicSquares[moving.color] = to;
 
+        // При взятии Мимик перенимает тип последней взятой фигуры.
         if (result.captured) {
+            mimicTypes[moving.color] = result.captured;
+
             chess.remove(to);
             chess.put({
                 type:result.captured,
@@ -1417,8 +1428,10 @@ async function makeCustomMove(from,to) {
         }
     }
 
+    // Если Мимика съели, его особое состояние удаляется.
     if (capturedMimic) {
         mimicSquares[target.color] = null;
+        mimicTypes[target.color] = null;
     }
 
     selectedGameSquare = null;
@@ -1457,6 +1470,7 @@ async function publishMove() {
             moves:moveHistory,
             lastMove,
             mimicSquares,
+            mimicTypes,
             whiteTime,
             blackTime,
             status:chess.game_over() ? "finished" : "playing",
@@ -1491,6 +1505,11 @@ function applyRemoteState(d) {
         moveHistory = d.moves || [];
         lastMove = move;
         mimicSquares = d.mimicSquares || mimicSquares;
+
+        mimicTypes = d.mimicTypes || {
+            w:mimicSquares.w ? "p" : null,
+            b:mimicSquares.b ? "p" : null
+        };
 
         whiteTime = Number(d.whiteTime||whiteTime);
         blackTime = Number(d.blackTime||blackTime);
