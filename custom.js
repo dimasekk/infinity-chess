@@ -1,3 +1,4 @@
+
 "use strict";
 
 // ==========================================
@@ -663,6 +664,10 @@ function renderPreparationBoard() {
             cell.className =
                 "custom-square "+((r+c)%2?"dark":"light");
 
+            // ИСПРАВЛЕНИЕ: сохраняем координату клетки в DOM.
+            // updatePreparationHighlights() ищет клетку именно по этому атрибуту.
+            cell.dataset.square = files[c]+(8-r);
+
             const square = `${r},${c}`;
             const isOwnStartingPawn =
                 !!p &&
@@ -684,7 +689,6 @@ function renderPreparationBoard() {
                 cell.classList.add("chosen-pawn");
             }
 
-            // Подсвечиваем только пешку, на которую наведён курсор.
             if (setup.mimicArmed &&
                 setup.hoveredSquare===square &&
                 isOwnStartingPawn) {
@@ -1046,8 +1050,6 @@ function startLocalGame() {
         b:mimicSquares.b ? "p" : null
     };
 
-    // Ставим выбранного Мимика на выбранную пешечную клетку.
-    // На старте он остаётся пешкой, но помечен отдельно.
     Object.entries(mimicSquares).forEach(([color,square])=>{
         if (!square) return;
 
@@ -1478,18 +1480,16 @@ async function makeCustomMove(from,to) {
 
     const animationData = captureMoveAnimation(from,to);
 
-    // Для обычных пешек сохраняем стандартное превращение.
-    // Мимик не должен автоматически становиться ферзём:
-    // временно убираем его специальную метку перед ходом и
-    // запрещаем promotion, если он ещё пешка.
     const movingMimicType = movingMimic
-        ? (mimicTypes[moving.color] || "p")
+        ? (mimicTypes[moving.color] || moving.type)
         : null;
 
     const result = chess.move({
         from,
         to,
-        ...(moving.type==="p" && to[1]===(moving.color==="w" ? "8" : "1") && !movingMimic
+        ...(moving.type==="p" &&
+            to[1]===(moving.color==="w" ? "8" : "1") &&
+            !movingMimic
             ? {promotion:"q"}
             : {})
     });
@@ -1499,28 +1499,20 @@ async function makeCustomMove(from,to) {
     lastMove = {from,to};
     moveHistory.push(result.san);
 
+    // МИМИК: всегда восстанавливаем его реальный тип после хода.
+    // При взятии он копирует тип съеденной фигуры.
+    // Без взятия сохраняет собственный текущий тип.
     if (movingMimic) {
+        const nextType = result.captured || movingMimicType || moving.type;
+
         mimicSquares[moving.color] = to;
+        mimicTypes[moving.color] = nextType;
 
-        // Перенимаем именно тип съеденной фигуры.
-        // Удаляем пешку после хода и ставим фигуру нужного типа.
-        if (result.captured) {
-            const capturedType = result.captured;
-            mimicTypes[moving.color] = capturedType;
-
-            chess.remove(to);
-            chess.put({
-                type:capturedType,
-                color:moving.color
-            },to);
-        } else {
-            // Если Мимик уже стал другой фигурой, сохраняем этот тип.
-            // Если он ещё пешка и дошёл до последней линии,
-            // не превращаем его автоматически.
-            if (movingMimicType && movingMimicType!=="p") {
-                mimicTypes[moving.color] = movingMimicType;
-            }
-        }
+        chess.remove(to);
+        chess.put({
+            type:nextType,
+            color:moving.color
+        },to);
     }
 
     if (capturedMimic) {
