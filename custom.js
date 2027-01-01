@@ -1,9 +1,7 @@
-
 "use strict";
 
 // ==========================================
 // INFINITY CHESS — CUSTOM MODE
-// FIX: MIMIC TRANSFORMATION + PAWN SELECTION
 // ==========================================
 
 const $ = id => document.getElementById(id);
@@ -664,8 +662,6 @@ function renderPreparationBoard() {
             cell.className =
                 "custom-square "+((r+c)%2?"dark":"light");
 
-            // ИСПРАВЛЕНИЕ: сохраняем координату клетки в DOM.
-            // updatePreparationHighlights() ищет клетку именно по этому атрибуту.
             cell.dataset.square = files[c]+(8-r);
 
             const square = `${r},${c}`;
@@ -1029,6 +1025,35 @@ document.querySelectorAll(".time-option").forEach(button=>{
     });
 });
 
+// ==========================================
+// МЕХАНИКА МИМИКА
+// ==========================================
+
+// Приводит фигуру на доске к сохранённому типу мимика.
+// Это важно при получении хода соперника в онлайн-партии.
+function restoreMimicPieces() {
+    if (!chess) return;
+
+    for (const color of ["w","b"]) {
+        const square = mimicSquares[color];
+        const type = mimicTypes[color];
+
+        if (!square || !type) continue;
+
+        const piece = chess.get(square);
+
+        if (!piece || piece.color!==color) continue;
+
+        if (piece.type!==type) {
+            chess.remove(square);
+            chess.put({
+                type,
+                color
+            },square);
+        }
+    }
+}
+
 function startLocalGame() {
     if (typeof Chess==="undefined") {
         showMessage("Не загрузилась шахматная библиотека.");
@@ -1110,6 +1135,8 @@ function startOnlineGameFromRoom(d) {
         w:mimicSquares.w ? "p" : null,
         b:mimicSquares.b ? "p" : null
     };
+
+    restoreMimicPieces();
 
     selectedGameSquare = null;
     moveHistory = (d.moves||[]).map(m=>
@@ -1480,18 +1507,14 @@ async function makeCustomMove(from,to) {
 
     const animationData = captureMoveAnimation(from,to);
 
-    const movingMimicType = movingMimic
+    const currentMimicType = movingMimic
         ? (mimicTypes[moving.color] || moving.type)
         : null;
 
     const result = chess.move({
         from,
         to,
-        ...(moving.type==="p" &&
-            to[1]===(moving.color==="w" ? "8" : "1") &&
-            !movingMimic
-            ? {promotion:"q"}
-            : {})
+        promotion:"q"
     });
 
     if (!result) return;
@@ -1499,26 +1522,33 @@ async function makeCustomMove(from,to) {
     lastMove = {from,to};
     moveHistory.push(result.san);
 
-    // МИМИК: всегда восстанавливаем его реальный тип после хода.
-    // При взятии он копирует тип съеденной фигуры.
-    // Без взятия сохраняет собственный текущий тип.
+    // Мимик меняет тип только при взятии.
+    // Если он не взял фигуру, сохраняет предыдущий тип.
     if (movingMimic) {
-        const nextType = result.captured || movingMimicType || moving.type;
+        const nextType = result.captured || currentMimicType;
 
         mimicSquares[moving.color] = to;
         mimicTypes[moving.color] = nextType;
 
-        chess.remove(to);
-        chess.put({
-            type:nextType,
-            color:moving.color
-        },to);
+        const landedPiece = chess.get(to);
+
+        if (landedPiece && landedPiece.type!==nextType) {
+            chess.remove(to);
+            chess.put({
+                type:nextType,
+                color:moving.color
+            },to);
+        }
     }
 
+    // Если мимика съели, удаляем его данные.
     if (capturedMimic) {
         mimicSquares[target.color] = null;
         mimicTypes[target.color] = null;
     }
+
+    // Проверяем, что тип мимика совпадает с сохранённым типом.
+    restoreMimicPieces();
 
     selectedGameSquare = null;
 
@@ -1590,12 +1620,16 @@ function applyRemoteState(d) {
 
         moveHistory = d.moves || [];
         lastMove = move;
-        mimicSquares = d.mimicSquares || mimicSquares;
+
+        mimicSquares = d.mimicSquares || {w:null,b:null};
 
         mimicTypes = d.mimicTypes || {
             w:mimicSquares.w ? "p" : null,
             b:mimicSquares.b ? "p" : null
         };
+
+        // После загрузки позиции восстанавливаем фактический тип мимика.
+        restoreMimicPieces();
 
         whiteTime = Number(d.whiteTime||whiteTime);
         blackTime = Number(d.blackTime||blackTime);
