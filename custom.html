@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -31,7 +32,8 @@
             и собственные правила.
         </p>
 
-        <section class="mode-panel">
+        <!-- ВЫБОР ФОРМАТА -->
+        <section class="mode-panel" id="formatSection">
             <div class="panel-label">ВЫБЕРИ ФОРМАТ ИГРЫ</div>
 
             <div class="format-grid">
@@ -55,7 +57,8 @@
             </div>
         </section>
 
-        <section class="pieces-panel">
+        <!-- КАТАЛОГ -->
+        <section class="pieces-panel" id="catalogSection">
             <div class="panel-label">КАТАЛОГ НОВЫХ ФИГУР</div>
 
             <div class="piece-card">
@@ -79,7 +82,122 @@
             </div>
         </section>
 
-        <div class="coming-soon">
+        <!-- НАЧАЛО ПОДГОТОВКИ -->
+        <section class="preparation-panel hidden" id="preparationSection">
+            <div class="panel-label">ПОДГОТОВКА К МАТЧУ</div>
+
+            <h2 id="preparationTitle">Подготовка армии</h2>
+
+            <p class="preparation-description" id="preparationDescription">
+                Каждый игрок самостоятельно выбирает модификации.
+            </p>
+
+            <div class="timer-card">
+                <div class="timer-label">ВРЕМЯ НА ВЫБОР</div>
+                <div class="timer" id="timer">01:00</div>
+                <div class="timer-track">
+                    <div class="timer-progress" id="timerProgress"></div>
+                </div>
+            </div>
+
+            <div class="player-label" id="playerLabel">
+                ИГРОК 1
+            </div>
+
+            <div class="army-card">
+                <div class="army-heading">
+                    <span>ТВОЯ АРМИЯ</span>
+                    <span class="army-count">16 ФИГУР</span>
+                </div>
+
+                <div class="army-description">
+                    Выбери фигуру, которую хочешь добавить вместо обычной пешки.
+                </div>
+
+                <button class="select-piece-card" id="mimicSelect">
+                    <div class="mimic-symbol small-symbol">♟</div>
+
+                    <div class="select-piece-info">
+                        <strong>Мимик</strong>
+                        <small>Заменить одну пешку</small>
+                    </div>
+
+                    <span class="select-indicator" id="mimicIndicator">+</span>
+                </button>
+
+                <div class="selection-status" id="selectionStatus">
+                    Модификации не выбраны
+                </div>
+            </div>
+
+            <button class="primary-button" id="finishSelection">
+                Завершить выбор
+            </button>
+
+            <p class="timer-hint">
+                Если время закончится, выбор будет сохранён автоматически.
+            </p>
+        </section>
+
+        <!-- ПЕРЕДАЧА УСТРОЙСТВА -->
+        <section class="handoff-panel hidden" id="handoffSection">
+            <div class="handoff-icon">♟</div>
+
+            <div class="panel-label">ПОДГОТОВКА АРМИИ</div>
+
+            <h2 id="handoffTitle">Передача устройства</h2>
+
+            <p id="handoffDescription">
+                Передай устройство следующему игроку.
+                Выбор предыдущего игрока скрыт.
+            </p>
+
+            <button class="primary-button" id="nextPlayer">
+                Начать выбор игроку 2
+            </button>
+        </section>
+
+        <!-- РАСКРЫТИЕ АРМИЙ -->
+        <section class="reveal-panel hidden" id="revealSection">
+            <div class="panel-label">ПОДГОТОВКА ЗАВЕРШЕНА</div>
+
+            <h2>Армии готовы.</h2>
+
+            <p class="preparation-description">
+                Вот какие модификации выбрали игроки.
+            </p>
+
+            <div class="revealed-armies">
+                <div class="revealed-army">
+                    <span class="revealed-player">ИГРОК 1</span>
+                    <div class="revealed-piece" id="playerOneArmy">
+                        Стандартная армия
+                    </div>
+                </div>
+
+                <div class="revealed-army">
+                    <span class="revealed-player">ИГРОК 2</span>
+                    <div class="revealed-piece" id="playerTwoArmy">
+                        Стандартная армия
+                    </div>
+                </div>
+            </div>
+
+            <div class="ready-message">
+                <span>∞</span>
+                Подготовка к матчу завершена.
+            </div>
+
+            <p class="timer-hint">
+                Подключение игровой доски будет следующим этапом разработки.
+            </p>
+
+            <button class="secondary-button" id="restartPreparation">
+                Начать заново
+            </button>
+        </section>
+
+        <div class="coming-soon" id="comingSoon">
             <span>∞</span>
             <p>Подготовь свою армию к новым правилам.</p>
         </div>
